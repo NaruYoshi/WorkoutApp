@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/WorkoutApp.api/">
+    <Project Path="WorkoutApp.api/WorkoutApp.Api.csproj" />
+  </Folder>
+</Solution>
