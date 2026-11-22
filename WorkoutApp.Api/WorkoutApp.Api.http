@@ -1,6 +1,31 @@
 @WorkoutApp.Api_HostAddress = http://localhost:5296
+@workoutSetsUrl = {{WorkoutApp.Api_HostAddress}}/api/workoutsets
 
-GET {{WorkoutApp.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+###############################################
+# 登録
+###############################################
 
-###
+### 記録を登録（201 Created）
+# @name createWorkoutSet
+POST {{workoutSetsUrl}}
+Content-Type: application/json
+
+{
+  "id": 1,
+  "exerciseName": "ベンチプレス",
+  "weight": 60,
+  "reps": 10
+}
+
+###############################################
+# 取得
+###############################################
+
+### 記録の一覧を取得（200 OK）
+GET {{workoutSetsUrl}}
+
+### 登録した記録を取得（200 OK）※先に「記録を登録」を送る
+GET {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
+
+### 存在しない記録を取得（404 Not Found）
+GET {{workoutSetsUrl}}/99
