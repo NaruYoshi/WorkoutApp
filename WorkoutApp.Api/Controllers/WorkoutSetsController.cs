@@ -1,27 +1,20 @@
 using Microsoft.AspNetCore.Mvc;
 using WorkoutApp.Api.Models;
+using WorkoutApp.Api.Services;
 
 namespace WorkoutApp.Api.Controllers;
 
 /// <summary>
 /// トレーニング記録のAPI
 /// </summary>
+/// <param name="service">トレーニング記録の管理機能（DIで自動的に渡される）</param>
 [ApiController]
 // URLの共通部分
 // [controller] は、クラス名から Controller を除いた部分に置換される(api/WorkoutSets)
 // 各メソッドの [HttpGet] [HttpPost] などに書いたパスは、この後ろに / でつながる
 [Route("api/[controller]")]
-public class WorkoutSetsController : ControllerBase
+public class WorkoutSetsController(IWorkoutSetService service) : ControllerBase
 {
-    #region フィールド
-
-    /// <summary>
-    /// トレーニング記録の一覧
-    /// </summary>
-    private static readonly List<WorkoutSet> _sets = [];
-
-    #endregion
-
     #region 取得
     
     /// <summary>
@@ -32,7 +25,7 @@ public class WorkoutSetsController : ControllerBase
     [HttpGet]
     public ActionResult<IEnumerable<WorkoutSet>> GetAll()
     {
-        return Ok(_sets);
+        return Ok(service.GetAll());
     }
 
     /// <summary>
@@ -44,7 +37,7 @@ public class WorkoutSetsController : ControllerBase
     public ActionResult<WorkoutSet> GetById(int id)
     {
         // IDが一致する記録を検索
-        WorkoutSet? set = _sets.FirstOrDefault(s => s.Id == id);
+        WorkoutSet? set = service.GetById(id);
 
         // 記録が見つからない場合は404 Not Foundを返却
         if (set is null)
@@ -62,13 +55,13 @@ public class WorkoutSetsController : ControllerBase
     /// <summary>
     /// トレーニング記録を登録
     /// </summary>
-    /// <param name="set">登録する記録</param>
-    /// <returns>登録した記録</returns>
+    /// <param name="request">登録内容(IDは自動生成)</param>
+    /// <returns>IDが振られた登録済み記録</returns>
     [HttpPost]
-    public ActionResult<WorkoutSet> Create(WorkoutSet set)
+    public ActionResult<WorkoutSet> Create(CreateWorkoutSetRequest request)
     {
-        // 記録をリストに追加
-        _sets.Add(set);
+        // サービスに登録を依頼(IDはサービス側で採番)
+        WorkoutSet set = service.Create(request);
 
         // 201 Created・取得先URL・登録した記録を返却
         // 取得先URLは POST のURLへの付け足しではなく、GetById のルート（api/WorkoutSets/{id}）から組み立て

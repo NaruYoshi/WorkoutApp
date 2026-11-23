@@ -11,7 +11,6 @@ POST {{workoutSetsUrl}}
 Content-Type: application/json
 
 {
-  "id": 1,
   "exerciseName": "ベンチプレス",
   "weight": 60,
   "reps": 10
