@@ -2,6 +2,9 @@ using WorkoutApp.Api.Models;
 
 namespace WorkoutApp.Api.Services;
 
+/// <summary>
+/// メモリでトレーニング記録を管理するクラス
+/// </summary>
 public class InMemoryWorkoutSetService : IWorkoutSetService
 {
     #region フィールド

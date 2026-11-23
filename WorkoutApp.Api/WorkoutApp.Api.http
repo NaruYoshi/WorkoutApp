@@ -1,5 +1,5 @@
-@WorkoutApp.Api_HostAddress = http://localhost:5296
-@workoutSetsUrl = {{WorkoutApp.Api_HostAddress}}/api/workoutsets
+@hostAddress = http://localhost:5296
+@workoutSetsUrl = {{hostAddress}}/api/workoutsets
 
 ###############################################
 # 登録
