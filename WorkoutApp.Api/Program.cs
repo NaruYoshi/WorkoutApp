@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using WorkoutApp.Api.Data;
 using WorkoutApp.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -5,6 +7,11 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddControllers();
+
+// DBアクセス (WorkoutDbContext) を登録
+// ※接続先は appsettings.json の ConnectionStrings:WorkoutDb から取得
+builder.Services.AddDbContext<WorkoutDbContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("WorkoutDb")));
 
 // トレーニング記録の管理機能を登録
 // ※アプリ全体で1つのインスタンスを共有
