@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using WorkoutApp.Api.Data;
 using WorkoutApp.Api.Models;
 
@@ -14,7 +15,7 @@ public class DbWorkoutSetService(WorkoutDbContext db) : IWorkoutSetService
     /// <inheritdoc />
     public IReadOnlyList<WorkoutSet> GetAll()
     {
-        // テーブルの全権を取得
+        // テーブルの全件を取得
         return db.WorkoutSets.ToList();
     }
 
@@ -36,6 +37,39 @@ public class DbWorkoutSetService(WorkoutDbContext db) : IWorkoutSetService
         db.SaveChanges();
 
         return set;
+    }
+
+    /// <inheritdoc />
+    public WorkoutSet? Update(int id, UpdateWorkoutSetRequest request)
+    {
+        // IDが一致する行を、DB上で直接更新 (戻り値は更新した件数)
+        int updatedCount = db.WorkoutSets
+            .Where(s => s.Id == id)
+            .ExecuteUpdate(setters => setters
+                .SetProperty(s => s.ExerciseName, request.ExerciseName)
+                .SetProperty(s => s.Weight, request.Weight)
+                .SetProperty(s => s.Reps, request.Reps));
+        
+        // 更新件数が0件の場合は、該当する記録なしで処理を終了
+        if (updatedCount == 0)
+        {
+            return null;
+        }
+
+        // 更新後の記録を作成して返却
+        return new WorkoutSet(id, request.ExerciseName, request.Weight, request.Reps);
+    }
+
+    /// <inheritdoc />
+    public bool Delete(int id)
+    {
+        // IDが一致する行を、DB上で直接削除 (戻り値は削除した件数)
+        int deletedCount = db.WorkoutSets
+            .Where(s => s.Id == id)
+            .ExecuteDelete();
+        
+        // 1件以上削除できた場合は成功
+        return deletedCount > 0;
     }
 
     #endregion

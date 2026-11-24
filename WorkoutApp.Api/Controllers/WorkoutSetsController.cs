@@ -70,4 +70,53 @@ public class WorkoutSetsController(IWorkoutSetService service) : ControllerBase
     }
 
     #endregion
+
+    #region 更新
+
+    /// <summary>
+    /// 指定IDのトレーニング記録を更新
+    /// </summary>
+    /// <param name="id">記録ID</param>
+    /// <param name="request">更新内容</param>
+    /// <returns>更新後の記録。存在しない場合は404ステータス</returns>
+    // PUT api/WorkoutSets/{id}
+    [HttpPut("{id}")]
+    public ActionResult<WorkoutSet> Update(int id, UpdateWorkoutSetRequest request)
+    {
+        // サービスに更新を依頼
+        WorkoutSet? updated = service.Update(id, request);
+
+        // 記録が見つからない場合は404 Not Foundを返却
+        if (updated is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(updated);
+    }
+
+    #endregion
+
+    #region 削除
+
+    /// <summary>
+    /// 指定IDのトレーニング記録を削除
+    /// </summary>
+    /// <param name="id">記録ID</param>
+    /// <returns>削除できた場合は204ステータス。存在しない場合は404ステータス</returns>
+    // DELETE api/WorkoutSets/{id}
+    [HttpDelete("{id}")]
+    public IActionResult Delete(int id)
+    {
+        // 削除時に記録が見つからない場合は404 Not Foundを返却
+        if (!service.Delete(id))
+        {
+            return NotFound();
+        }
+
+        // 削除成功時は、返すデータがないため204 No Contentを返却
+        return NoContent();
+    }
+
+    #endregion
 }

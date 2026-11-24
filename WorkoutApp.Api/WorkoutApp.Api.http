@@ -28,3 +28,37 @@ GET {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
 
 ### 存在しない記録を取得（404 Not Found）
 GET {{workoutSetsUrl}}/99
+
+###############################################
+# 更新
+###############################################
+
+### 登録した記録を更新（200 OK）※先に「記録を登録」を送る
+PUT {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "exerciseName": "ベンチプレス",
+  "weight": 70,
+  "reps": 8
+}
+
+### 存在しない記録を更新（404 Not Found）
+PUT {{workoutSetsUrl}}/99
+Content-Type: application/json
+
+{
+  "exerciseName": "ベンチプレス",
+  "weight": 70,
+  "reps": 8
+}
+
+###############################################
+# 削除
+###############################################
+
+### 登録した記録を削除（204 No Content）※先に「記録を登録」を送る
+DELETE {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
+
+### 存在しない記録を削除（404 Not Found）
+DELETE {{workoutSetsUrl}}/99

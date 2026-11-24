@@ -64,5 +64,42 @@ public class InMemoryWorkoutSetService : IWorkoutSetService
         }
     }
 
+    /// <inheritdoc />
+    public WorkoutSet? Update(int id, UpdateWorkoutSetRequest request)
+    {
+        lock (_lock)
+        {
+            // IDが一致する記録の位置を検索
+            int index = _sets.FindIndex(s => s.Id == id);
+
+            // 見つからない場合はnullを返却
+            if (index < 0)
+            {
+                return null;
+            }
+
+            // 値を変えたコピーを作成し、元の記録と入れ替え
+            var updated = _sets[index] with
+            {
+                ExerciseName = request.ExerciseName,
+                Weight = request.Weight,
+                Reps = request.Reps
+            };
+            _sets[index] = updated;
+
+            return updated;
+        }
+    }
+
+    /// <inheritdoc />
+    public bool Delete(int id)
+    {
+        lock (_lock)
+        {
+            // IDが一致する記録を削除し、1件以上削除できた場合は成功
+            return _sets.RemoveAll(s => s.Id == id) > 0;
+        }
+    }
+
     #endregion
 }

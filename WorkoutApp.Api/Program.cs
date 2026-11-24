@@ -8,6 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
+// アプリが生成するURLを小文字に統一（例：/api/workoutsets/1）
+builder.Services.AddRouting(options => options.LowercaseUrls = true);
+
 // DBアクセス (WorkoutDbContext) を登録
 // ※接続先は appsettings.json の ConnectionStrings:WorkoutDb から取得
 builder.Services.AddDbContext<WorkoutDbContext>(options =>
