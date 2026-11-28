@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace WorkoutApp.Api.Models;
 
 /// <summary>
@@ -6,4 +8,13 @@ namespace WorkoutApp.Api.Models;
 /// <param name="ExerciseName">種目名</param>
 /// <param name="Weight">重量（kg）</param>
 /// <param name="Reps">回数</param>
-public record UpdateWorkoutSetRequest(string ExerciseName, double Weight, int Reps);
+public record UpdateWorkoutSetRequest(
+    [Required(ErrorMessage = "種目名を入力してください")]
+    [StringLength(50, ErrorMessage = "種目名は50文字以内で入力してください")]
+    string ExerciseName,
+
+    [Range(0.1, 1000, ErrorMessage = "重量は0.1〜1000kgで入力してください")]
+    double Weight,
+
+    [Range(1, 1000, ErrorMessage = "回数は1〜1000回で入力してください")]
+    int Reps);

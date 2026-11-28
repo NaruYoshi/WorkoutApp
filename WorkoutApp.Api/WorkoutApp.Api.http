@@ -62,3 +62,28 @@ DELETE {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
 
 ### 存在しない記録を削除（404 Not Found）
 DELETE {{workoutSetsUrl}}/99
+
+###############################################
+# 入力チェック
+###############################################
+
+### 不正な値で登録 (400 Bad Request)
+POST {{workoutSetsUrl}}
+Content-Type: application/json
+
+{
+  "exerciseName": "",
+  "weight": -10,
+  "reps": 0
+}
+
+### 不正な値で更新 (400 Bad Request) ※先に「記録を登録」を送る
+PUT {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "exerciseName": "ベンチプレス",
+  "weight": 99999,
+  "reps": 10
+}
+
