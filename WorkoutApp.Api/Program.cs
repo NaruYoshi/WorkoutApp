@@ -20,11 +20,6 @@ builder.Services.AddDbContext<WorkoutDbContext>(options =>
 // ※リクエストごとに1つのインスタンスを作成（DbContext の寿命に合わせる）
 builder.Services.AddScoped<IWorkoutSetService, DbWorkoutSetService>();
 
-// 旧バージョン:DB不要で動くが、メモリ管理のためアプリを止めると記録が消える
-// トレーニング記録の管理機能を登録
-// ※アプリ全体で1つのインスタンスを共有
-// builder.Services.AddSingleton<IWorkoutSetService, InMemoryWorkoutSetService>();
-
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
