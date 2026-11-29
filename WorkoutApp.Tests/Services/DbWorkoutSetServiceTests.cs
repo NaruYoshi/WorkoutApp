@@ -154,13 +154,14 @@ public class DbWorkoutSetServiceTests : IDisposable
         WorkoutSet created = await service.CreateAsync(new CreateWorkoutSetRequest("ベンチプレス", 60, 10));
 
         // Act（実行）
-        WorkoutSet? updated = await service.UpdateAsync(created.Id, new UpdateWorkoutSetRequest("ベンチプレス", 70, 8));
+        WorkoutSet? updated = await service.UpdateAsync(created.Id, new UpdateWorkoutSetRequest("ベンチプレス", 70, 8, new DateOnly(2026, 11, 26)));
 
         // Assert（検証）
         // 戻り値が更新後の値になっていること
         Assert.NotNull(updated);
         Assert.Equal(70, updated.Weight);
         Assert.Equal(8, updated.Reps);
+        Assert.Equal(new DateOnly(2026, 11, 26), updated.PerformedOn);
 
         // 別のDbContextで取り直しても、更新後の値になっていること（DBに反映されているか）
         using var verifyDb = CreateDbContext();

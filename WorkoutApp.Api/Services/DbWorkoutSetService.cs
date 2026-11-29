@@ -42,8 +42,9 @@ public class DbWorkoutSetService(WorkoutDbContext db) : IWorkoutSetService
     /// <inheritdoc />
     public async Task<WorkoutSet?> UpdateAsync(int id, UpdateWorkoutSetRequest request)
     {
-        // 日付が省略された場合は今日の日付を使用
-        DateOnly performedOn = request.PerformedOn ?? Today();
+        // 実施日を取得
+        DateOnly performedOn = request.PerformedOn
+            ?? throw new ArgumentException("実施日は必須です", nameof(request));
 
         // IDが一致する行を、DB上で直接更新 (戻り値は更新した件数)
         int updatedCount = await db.WorkoutSets

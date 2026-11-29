@@ -51,7 +51,8 @@ Content-Type: application/json
 {
   "exerciseName": "ベンチプレス",
   "weight": 70,
-  "reps": 8
+  "reps": 8,
+  "performedOn": "2026-11-26"
 }
 
 ### 存在しない記録を更新（404 Not Found）
@@ -61,7 +62,8 @@ Content-Type: application/json
 {
   "exerciseName": "ベンチプレス",
   "weight": 70,
-  "reps": 8
+  "reps": 8,
+  "performedOn": "2026-11-26"
 }
 
 ###############################################
@@ -95,6 +97,17 @@ Content-Type: application/json
 {
   "exerciseName": "ベンチプレス",
   "weight": 99999,
-  "reps": 10
+  "reps": 10,
+  "performedOn": "2026-11-26"
+}
+
+### 実施日を省略して更新（400 Bad Request）※先に「記録を登録」を送る
+PUT {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "exerciseName": "ベンチプレス",
+  "weight": 70,
+  "reps": 8
 }
 

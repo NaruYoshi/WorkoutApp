@@ -20,4 +20,5 @@ public record UpdateWorkoutSetRequest(
     [Range(1, 1000, ErrorMessage = "回数は1〜1000回で入力してください")]
     int Reps,
     
-    DateOnly? PerformedOn = null);
+    [Required(ErrorMessage = "実施日を入力してください")]
+    DateOnly? PerformedOn);
