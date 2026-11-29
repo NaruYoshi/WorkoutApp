@@ -81,6 +81,41 @@ public class DbWorkoutSetServiceTests : IDisposable
         Assert.Equal(2, second.Id);
     }
 
+    /// <summary>
+    /// 実施日を指定して登録すると、その日付で保存されること
+    /// </summary>
+    [Fact]
+    public async Task CreateSaveDate()
+    {
+        // Arrange（準備）
+        using var db = CreateDbContext();
+        var service = new DbWorkoutSetService(db);
+        var performedOn = new DateOnly(2026, 11, 25);
+
+        // Act（実行）
+        WorkoutSet created = await service.CreateAsync(new CreateWorkoutSetRequest("ベンチプレス", 60, 10, performedOn));
+
+        // Assert（検証）
+        Assert.Equal(performedOn, created.PerformedOn);
+    }
+
+    /// <summary>
+    /// 実施日を省略して登録すると、今日の日付で保存されること
+    /// </summary>
+    [Fact]
+    public async Task CreateUseToday()
+    {
+        // Arrange（準備）
+        using var db = CreateDbContext();
+        var service = new DbWorkoutSetService(db);
+
+        // Act（実行）
+        WorkoutSet created = await service.CreateAsync(new CreateWorkoutSetRequest("ベンチプレス", 60, 10));
+
+        // Assert（検証）
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Today), created.PerformedOn);
+    }
+
     #endregion
 
     #region 取得

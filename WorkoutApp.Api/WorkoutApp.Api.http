@@ -13,7 +13,18 @@ Content-Type: application/json
 {
   "exerciseName": "ベンチプレス",
   "weight": 60,
-  "reps": 10
+  "reps": 10,
+  "performedOn": "2026-11-25"
+}
+
+### 実施日を省略して登録（201 Created、実施日は今日になる）
+POST {{workoutSetsUrl}}
+Content-Type: application/json
+
+{
+  "exerciseName": "スクワット",
+  "weight": 80,
+  "reps": 5
 }
 
 ###############################################

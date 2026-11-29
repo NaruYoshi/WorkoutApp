@@ -8,6 +8,7 @@ namespace WorkoutApp.Api.Models;
 /// <param name="ExerciseName">種目名</param>
 /// <param name="Weight">重量（kg）</param>
 /// <param name="Reps">回数</param>
+/// <param name="PerformedOn">トレーニング実施日</param>
 public record CreateWorkoutSetRequest(
     [Required(ErrorMessage = "種目名を入力してください")]
     [StringLength(50, ErrorMessage = "種目名は50文字以内で入力してください")]
@@ -17,4 +18,6 @@ public record CreateWorkoutSetRequest(
     double Weight,
 
     [Range(1, 1000, ErrorMessage = "回数は1〜1000回で入力してください")]
-    int Reps);
+    int Reps,
+
+    DateOnly? PerformedOn = null);
