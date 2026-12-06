@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="WorkoutApp.Api/WorkoutApp.Api.csproj" />
   <Project Path="WorkoutApp.Tests/WorkoutApp.Tests.csproj" />
+  <Project Path="WorkoutApp.Web/WorkoutApp.Web.csproj" />
 </Solution>
