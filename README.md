@@ -1,5 +1,7 @@
 # WorkoutApp
 
+[![CI](https://github.com/NaruYoshi/WorkoutApp/actions/workflows/ci.yaml/badge.svg)](https://github.com/NaruYoshi/WorkoutApp/actions/workflows/ci.yaml)
+
 筋トレの記録（種目・重量・回数・実施日）を管理する Web API です。
 自分がジムで使うためのアプリとして、ASP.NET Core で開発しています。
 
