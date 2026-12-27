@@ -1,6 +1,6 @@
 {
-  "name": "WorkoutApp.Web",
-  "short_name": "WorkoutApp.Web",
+  "name": "筋ログ",
+  "short_name": "筋ログ",
   "id": "./",
   "start_url": "./",
   "display": "standalone",
