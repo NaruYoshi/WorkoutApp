@@ -23,6 +23,18 @@ builder.Services.AddScoped<IWorkoutSetService, DbWorkoutSetService>();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
+// Blazor画面からの呼び出しを許可するCORSポリシーを登録
+// ※ポートが違うと別オリジン扱いのため、許可するオリジンを明示
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowWeb", policy =>
+    {
+        policy.WithOrigins("http://localhost:5187") // 許可するオリジン(Blazor画面)
+              .AllowAnyHeader()                     // Content-Typeなどのヘッダを許可
+              .AllowAnyMethod();                    // GET/POST/PUT/DELETEなどのHTTPメソッドを許可
+    });
+});
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -32,6 +44,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// CORSポリシーを適用
+app.UseCors("AllowWeb");
 
 app.UseAuthorization();
 

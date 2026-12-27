@@ -1,0 +1,92 @@
+@page "/workoutsets"
+@using WorkoutApp.Web.Models
+@inject HttpClient Http
+@inject ILogger<WorkoutSets> Logger
+
+<PageTitle>トレーニング記録</PageTitle>
+
+<h1>トレーニング記録</h1>
+<p><a class="btn btn-primary" href="workoutsets/new">記録を追加</a></p>
+
+@* 状態に応じて表示を切り替える (エラー → 読込中 → 0件 → 一覧) *@
+@if (errorMessage is not null)
+{
+    <p class="text-danger">@errorMessage</p>
+}
+else if (workoutSets is null)
+{
+    <p><em>読み込み中...</em></p>
+}
+else if (workoutSets.Length == 0)
+{
+    <p><em>トレーニング記録はありません。</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>実施日</th>
+                <th>種目</th>
+                <th>重量 (kg)</th>
+                <th>回数</th>
+            </tr>
+        </thead>
+        <tbody>
+            @* 1件ずつ行を出力 *@
+            @foreach (var set in workoutSets)
+            {
+                <tr>
+                    <td>@set.PerformedOn.ToString("yyyy/MM/dd")</td>
+                    <td>@set.ExerciseName</td>
+                    <td>@set.Weight</td>
+                    <td>@set.Reps</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    #region フィールド
+
+    /// <summary>
+    /// 表示するトレーニング記録の一覧（null は読み込み中）
+    /// </summary>
+    private WorkoutSetDto[]? workoutSets;
+
+    /// <summary>
+    /// 取得失敗時のエラーメッセージ
+    /// </summary>
+    private string? errorMessage;
+
+    #endregion
+
+    #region ライフサイクル
+
+    /// <summary>
+    /// ページ表示時にAPIからトレーニング記録を取得
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // APIから取得したトレーニング記録の一覧
+            WorkoutSetDto[] result = await Http.GetFromJsonAsync<WorkoutSetDto[]>("api/workoutsets") ?? [];
+            
+            // 日付の降順で並び替え
+            workoutSets = result
+                .OrderByDescending(s => s.PerformedOn)
+                .ThenByDescending(s => s.Id)
+                .ToArray();
+        }
+        catch (HttpRequestException ex)
+        {
+            // APIが起動していない場合など
+            Logger.LogError(ex, "トレーニング記録の取得に失敗");
+            errorMessage = "記録を取得できませんでした。APIが起動しているか確認してください。";
+        }
+    }
+
+    #endregion
+}
