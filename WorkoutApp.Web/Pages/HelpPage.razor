@@ -1,0 +1,70 @@
+@page "/settings/help"
+
+<PageTitle>使い方 - 筋ログ</PageTitle>
+
+@* 上部：設定に戻る・タイトル *@
+<header class="page-header">
+    <div class="page-header-start">
+        <a class="back-link" href="settings">＜ 設定</a>
+    </div>
+    <h1>使い方</h1>
+    <div class="page-header-end"></div>
+</header>
+
+<div class="help">
+    @* 最初の流れ *@
+    <section>
+        <h2 class="section-title">1. 種目を登録する</h2>
+        <ol class="help-steps">
+            <li>カレンダー画面の右上の「記録」を押す</li>
+            <li>上のタブで区分（マシン・フリー・自重）を選び、「追加」を押す</li>
+            <li>名前・部位・セット数と、セットごとの回数・重量を入れて「保存」</li>
+        </ol>
+        <p class="form-hint">ここで入れたセットは、その種目を初めて記録するときの初期値になります。自重の種目は重量を空欄にできます。</p>
+    </section>
+
+    <section>
+        <h2 class="section-title">2. トレーニングを記録する</h2>
+        <ol class="help-steps">
+            <li>カレンダーでトレーニングした日をタップする</li>
+            <li>右上の「記録」を押し、やった種目をタップする（その日の記録に加わる）</li>
+            <li>回数や重量が違ったら、記録一覧の行をタップして直し「保存」</li>
+        </ol>
+        <p class="form-hint">2回目からは、その種目の前回の記録のセット（数・回数・重量）が引き継がれます。「戻る」で戻ると、変更は保存されません。</p>
+    </section>
+
+    @* カレンダーの見方 *@
+    <section>
+        <h2 class="section-title">3. カレンダーの見方</h2>
+        <ul class="help-points">
+            <li>左上は、その月にトレーニングした日数です</li>
+            <li>日付の下のマークは、その日に鍛えた部位です（1日に4つまで。5部位以上は「+数」）</li>
+            <li>左右にスワイプするか「‹」「›」で、前の月・次の月に移動できます</li>
+            <li>「今日」を押すと、今月と今日の日付に戻ります</li>
+        </ul>
+
+        @* 部位マークの一覧 *@
+        <ul class="help-legend" aria-label="部位マークの一覧">
+            @foreach (BodyPart bodyPart in BodyPartDisplay.All)
+            {
+                <li>
+                    <BodyPartBadge BodyPart="bodyPart" />
+                    <span>@BodyPartDisplay.GetLabel(bodyPart)</span>
+                </li>
+            }
+        </ul>
+        <p class="form-hint">体の前側（胸・肩）は暖色、後ろ側（背中）は寒色、腕は紫の仲間、脚は緑、腹はブラウンです。</p>
+    </section>
+
+    @* 削除 *@
+    <section>
+        <h2 class="section-title">4. 削除する</h2>
+        <ul class="help-points">
+            <li>記録：カレンダーの記録一覧で行を左にスワイプし「削除」。記録の詳細画面の「削除」でも消せます（確認は出ません）</li>
+            <li>種目：種目の編集画面の「削除」。その種目を使った過去の記録は残ります</li>
+        </ul>
+    </section>
+</div>
+
+@* 画面下のメニュー *@
+<BottomTabBar />

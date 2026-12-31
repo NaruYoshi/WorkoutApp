@@ -1,0 +1,174 @@
+@* 月表示のカレンダー（日曜始まり、7列 × 最大6行） *@
+<div class="month-calendar" role="grid" aria-label="@($"{Year}年{Month}月")">
+    @* 曜日の見出し *@
+    <div class="mc-row mc-head" role="row">
+        @for (int i = 0; i < WeekdayLabels.Length; i++)
+        {
+            <div class="mc-weekday @WeekdayClass(i)" role="columnheader">@WeekdayLabels[i]</div>
+        }
+    </div>
+
+    @* 日付の枠 *@
+    @foreach (IReadOnlyList<DateOnly?> week in CalendarDisplay.BuildMonthWeeks(Year, Month))
+    {
+        <div class="mc-row" role="row">
+            @for (int i = 0; i < week.Count; i++)
+            {
+                DateOnly? cell = week[i];
+                if (cell is DateOnly date)
+                {
+                    DayBadges badges = CalendarDisplay.GetDayBadges(GetBodyParts(date));
+
+                    <button type="button"
+                            class="mc-day @WeekdayClass(i) @(date == SelectedDate ? "is-selected" : "") @(date == Today ? "is-today" : "")"
+                            role="gridcell"
+                            aria-selected="@(date == SelectedDate ? "true" : "false")"
+                            aria-label="@GetAriaLabel(date)"
+                            @onclick="() => SelectAsync(date)">
+                        <span class="mc-date">@date.Day</span>
+                        <span class="mc-badges" aria-hidden="true">
+                            @foreach (BodyPart part in badges.Visible)
+                            {
+                                <BodyPartBadge BodyPart="part" Size="BadgeSize.Small" />
+                            }
+                            @if (badges.OverflowCount > 0)
+                            {
+                                <span class="mc-more">+@badges.OverflowCount</span>
+                            }
+                        </span>
+                    </button>
+                }
+                else
+                {
+                    @* 前後の月の空き枠 *@
+                    <div class="mc-day mc-empty" role="gridcell"></div>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    #region 定数
+
+    /// <summary>
+    /// 曜日の見出し（日曜始まり）
+    /// </summary>
+    private static readonly string[] WeekdayLabels = ["日", "月", "火", "水", "木", "金", "土"];
+
+    #endregion
+
+    #region フィールド
+
+    /// <summary>
+    /// 日付から部位を引くための辞書（Days が変わるたびに作り直す）
+    /// </summary>
+    private Dictionary<DateOnly, IReadOnlyList<BodyPart>> _bodyPartsByDate = [];
+
+    #endregion
+
+    #region パラメーター
+
+    /// <summary>
+    /// 表示する年
+    /// </summary>
+    [Parameter, EditorRequired]
+    public int Year { get; set; }
+
+    /// <summary>
+    /// 表示する月
+    /// </summary>
+    [Parameter, EditorRequired]
+    public int Month { get; set; }
+
+    /// <summary>
+    /// 記録がある日と部位の一覧（APIの結果）
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<CalendarDayResponse> Days { get; set; } = [];
+
+    /// <summary>
+    /// 選んでいる日付（灰色で表示）
+    /// </summary>
+    [Parameter]
+    public DateOnly SelectedDate { get; set; }
+
+    /// <summary>
+    /// 日付をタップしたときに親へ知らせる処理
+    /// </summary>
+    [Parameter]
+    public EventCallback<DateOnly> SelectedDateChanged { get; set; }
+
+    /// <summary>
+    /// 今日の日付（枠に印を付ける）
+    /// </summary>
+    [Parameter]
+    public DateOnly Today { get; set; }
+
+    #endregion
+
+    #region ライフサイクル
+
+    /// <summary>
+    /// パラメーターが変わったら、日付と部位の辞書を作り直す
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        _bodyPartsByDate = Days.ToDictionary(d => d.Date, d => d.BodyParts);
+    }
+
+    #endregion
+
+    #region イベント処理
+
+    /// <summary>
+    /// 日付のタップを親へ知らせる
+    /// </summary>
+    /// <param name="date">タップした日付</param>
+    private Task SelectAsync(DateOnly date)
+    {
+        return SelectedDateChanged.InvokeAsync(date);
+    }
+
+    #endregion
+
+    #region 非公開メソッド
+
+    /// <summary>
+    /// その日の部位を取得
+    /// </summary>
+    /// <param name="date">日付</param>
+    /// <returns>部位の一覧（記録がなければ空）</returns>
+    private IReadOnlyList<BodyPart> GetBodyParts(DateOnly date)
+    {
+        return _bodyPartsByDate.TryGetValue(date, out IReadOnlyList<BodyPart>? parts) ? parts : [];
+    }
+
+    /// <summary>
+    /// 曜日の列に付けるCSSクラスを取得（日曜は赤、土曜は青）
+    /// </summary>
+    /// <param name="column">列の番号（0 = 日曜）</param>
+    /// <returns>CSSクラス</returns>
+    private static string WeekdayClass(int column) => column switch
+    {
+        0 => "is-sunday",
+        6 => "is-saturday",
+        _ => "",
+    };
+
+    /// <summary>
+    /// 読み上げ用の説明を作成（例：12月28日 胸、背中）
+    /// </summary>
+    /// <param name="date">日付</param>
+    /// <returns>説明文</returns>
+    private string GetAriaLabel(DateOnly date)
+    {
+        IReadOnlyList<BodyPart> parts = GetBodyParts(date);
+        string label = $"{date.Month}月{date.Day}日";
+        return parts.Count == 0
+            ? label
+            : $"{label} {string.Join("、", parts.Select(BodyPartDisplay.GetLabel))}";
+    }
+
+    #endregion
+}

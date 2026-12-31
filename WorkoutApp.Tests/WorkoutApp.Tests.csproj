@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\WorkoutApp.Api\WorkoutApp.Api.csproj" />
+    <ProjectReference Include="..\WorkoutApp.Shared\WorkoutApp.Shared.csproj" />
   </ItemGroup>
 
 </Project>

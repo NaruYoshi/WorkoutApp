@@ -1,0 +1,163 @@
+/* 画面全体の枠：高さを画面に合わせ、上（見出し・カレンダー）は固定、下の記録一覧だけ伸び縮みさせる
+   ※引く高さは、レイアウトの下の余白（画面下のメニューの分）と同じにして、画面全体はスクロールさせない */
+.calendar-page {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 5rem - env(safe-area-inset-bottom));
+    height: calc(100dvh - 5rem - env(safe-area-inset-bottom));
+}
+
+    .calendar-page > * {
+        flex-shrink: 0;
+    }
+
+/* 記録一覧：残りの高さを使い、はみ出した分はこの中だけスクロール */
+.calendar-page > .records-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    /* 端までスクロールしても、画面全体の引っぱり（再読み込みなど）に伝えない */
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* 横向きなど縦が短い画面：一覧の場所がほぼなくなるので、従来どおり画面全体をスクロール */
+@media (max-height: 34rem) {
+    .calendar-page {
+        height: auto;
+    }
+
+    .calendar-page > .records-scroll {
+        overflow-y: visible;
+    }
+}
+
+/* トレーニング日数 */
+.training-days {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+
+.training-days-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+.training-days-value {
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+/* 上部の中央：年月と前月・翌月ボタン */
+.month-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+}
+
+/* 年月（月が変わっても幅が変わらないよう、最小幅を決める） */
+.month-nav-title {
+    min-width: 6.5rem;
+    margin: 0;
+    text-align: center;
+    font-size: 1.1rem;
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 「‹」「›」：枠なしで、指で押しやすい大きさ */
+.month-nav-arrow {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--brand-navy);
+    font-size: 1.6rem;
+    line-height: 1;
+}
+
+    .month-nav-arrow:active {
+        background: var(--surface-muted);
+    }
+
+    .month-nav-arrow:focus-visible {
+        outline: 2px solid var(--brand-navy);
+        outline-offset: -2px;
+    }
+
+/* カレンダー：横の指の動きはこの画面で受け取り、縦のスクロールだけブラウザに任せる */
+.calendar-swipe-area {
+    margin-top: 0.5rem;
+    touch-action: pan-y;
+}
+
+/* 記録一覧の見出しと「今日」ボタン */
+.records-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 1.25rem 0 0.5rem;
+}
+
+    .records-heading .section-title {
+        margin: 0;
+    }
+
+.today-button {
+    flex-shrink: 0;
+    min-height: 2.25rem;
+    padding-inline: 0.9rem;
+}
+
+/* 記録の行：左にスワイプすると右側の「削除」が出る
+   ※横スクロールできる帯の中に「行本体（幅100%）」と「削除ボタン」を並べ、scroll-snap でどちらかの端に止める */
+.swipe-row {
+    display: block;
+    padding: 0;
+}
+
+.swipe-track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+    .swipe-track::-webkit-scrollbar {
+        display: none;
+    }
+
+/* 行本体：ふだんは画面幅いっぱいに表示 */
+.swipe-main {
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+    background: var(--surface);
+}
+
+/* 削除ボタン：スワイプしたときだけ見える */
+.swipe-delete {
+    flex: 0 0 5rem;
+    /* 行本体との間にすき間を空け、幅の端数（1px未満のずれ）で赤色が右端にのぞかないようにする */
+    margin-left: 4px;
+    scroll-snap-align: end;
+    border: none;
+    background: var(--danger);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+}
+
+    .swipe-delete:disabled {
+        opacity: 0.6;
+    }
+
+    .swipe-delete:focus-visible {
+        outline: 2px solid var(--brand-navy);
+        outline-offset: -3px;
+    }

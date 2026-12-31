@@ -1,0 +1,37 @@
+/* 画面全体はタイトル行との間を空ける */
+.record-detail {
+    margin-top: 0.75rem;
+}
+
+/* 日付・種目名 */
+.record-date {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.record-name {
+    margin: 0.1rem 0 0.75rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+/* 区分・部位（表示のみ）を横に並べる */
+.readonly-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+/* URL と「開く」を横に並べる */
+.url-row {
+    display: flex;
+    gap: 0.5rem;
+}
+
+    .url-row .btn {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+    }

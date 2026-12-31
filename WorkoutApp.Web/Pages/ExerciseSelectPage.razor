@@ -1,0 +1,237 @@
+@page "/records/new"
+@inject ExerciseApiClient ExerciseApi
+@inject RecordApiClient RecordApi
+@inject NavigationManager Navigation
+
+<PageTitle>種目を選ぶ - 筋ログ</PageTitle>
+
+@* 上部：戻る・タイトル・追加 *@
+<header class="page-header">
+    <div class="page-header-start">
+        <a class="back-link" href="@GetCalendarUrl()">＜ 戻る</a>
+    </div>
+    <h1>種目を選ぶ</h1>
+    <div class="page-header-end">
+        <a class="btn btn-navy" href="@GetExerciseNewUrl()">追加</a>
+    </div>
+</header>
+
+<p class="target-date">@DateDisplay.FormatMonthDay(date) に記録します</p>
+
+@* 区分のタブ *@
+<div class="segmented" role="tablist" aria-label="区分">
+    @foreach (Category tab in CategoryDisplay.All)
+    {
+        <button type="button"
+                role="tab"
+                aria-selected="@(tab == category ? "true" : "false")"
+                @onclick="() => SelectCategory(tab)">@CategoryDisplay.GetLabel(tab)</button>
+    }
+</div>
+
+@if (errorMessage is not null)
+{
+    <p class="error-message" role="alert">@errorMessage</p>
+}
+
+@if (exercises is null)
+{
+    @if (errorMessage is null)
+    {
+        <p class="loading-message">読み込み中…</p>
+    }
+}
+else if (exercises.Count == 0)
+{
+    <p class="empty-message">種目がありません。「追加」から登録してください</p>
+}
+else
+{
+    <ul class="item-list exercise-list">
+        @foreach (ExerciseResponse exercise in exercises)
+        {
+            <li>
+                @* 行をタップすると記録を追加（通信中は二重タップを無効化） *@
+                <button type="button" class="item-main" disabled="@isAdding" @onclick="() => AddRecordAsync(exercise)">
+                    <BodyPartBadge BodyPart="exercise.BodyPart" />
+                    <span class="item-text">
+                        <span class="item-name">@exercise.Name</span>
+                        <span class="item-sub">@ExerciseDisplay.GetSummary(exercise)</span>
+                    </span>
+                </button>
+                <a class="btn btn-plain btn-sm edit-button" href="@GetExerciseEditUrl(exercise.Id)">編集</a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    #region フィールド
+
+    /// <summary>
+    /// 記録を追加する日付
+    /// </summary>
+    private DateOnly date;
+
+    /// <summary>
+    /// 選んでいる区分
+    /// </summary>
+    private Category category = Category.Machine;
+
+    /// <summary>
+    /// 区分の種目一覧（読み込み中は null）
+    /// </summary>
+    private List<ExerciseResponse>? exercises;
+
+    /// <summary>
+    /// 失敗したときのメッセージ
+    /// </summary>
+    private string? errorMessage;
+
+    /// <summary>
+    /// 記録を追加中かどうか（二重タップ防止）
+    /// </summary>
+    private bool isAdding;
+
+    #endregion
+
+    #region パラメーター
+
+    /// <summary>
+    /// URLの ?date=yyyy-MM-dd（記録を追加する日付。なければ今日）
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "date")]
+    public string? DateQueryValue { get; set; }
+
+    /// <summary>
+    /// URLの ?category=Machine など（選ぶ区分。なければマシン）
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "category")]
+    public string? CategoryQueryValue { get; set; }
+
+    #endregion
+
+    #region ライフサイクル
+
+    /// <summary>
+    /// URLのクエリが変わるたびに、日付と区分を決めて種目一覧を読み込む
+    /// ※タブの切り替えはクエリだけが変わるため、OnInitializedAsync ではなくここで読み込む
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        date = PageQuery.ParseDate(DateQueryValue) ?? PageQuery.Today();
+        category = PageQuery.ParseCategory(CategoryQueryValue) ?? Category.Machine;
+
+        exercises = null;
+        errorMessage = null;
+        ApiResult<List<ExerciseResponse>> result = await ExerciseApi.GetListAsync(category);
+
+        if (result.IsSuccess)
+        {
+            exercises = result.Value ?? [];
+        }
+        else
+        {
+            errorMessage = result.GetErrorMessage("種目の取得");
+        }
+    }
+
+    #endregion
+
+    #region イベント処理
+
+    /// <summary>
+    /// タブを切り替えたら、URL の category を変える
+    /// ※履歴を積み重ねないよう、今のURLを置き換える
+    /// </summary>
+    /// <param name="tab">選んだ区分</param>
+    private void SelectCategory(Category tab)
+    {
+        if (tab == category)
+        {
+            return;
+        }
+
+        Navigation.NavigateTo(GetSelectUrl(date, tab), replace: true);
+    }
+
+    /// <summary>
+    /// 種目から記録を追加し、その日付のカレンダーへ戻る
+    /// </summary>
+    /// <param name="exercise">タップした種目</param>
+    private async Task AddRecordAsync(ExerciseResponse exercise)
+    {
+        // 通信中のタップは無視（同じ記録が2件できるのを防止）
+        if (isAdding)
+        {
+            return;
+        }
+
+        isAdding = true;
+        errorMessage = null;
+
+        try
+        {
+            ApiResult<RecordDetailResponse> result = await RecordApi.CreateAsync(
+                new CreateRecordRequest { Date = date, ExerciseId = exercise.Id });
+
+            if (result.IsSuccess)
+            {
+                Navigation.NavigateTo(GetCalendarUrl());
+                return;
+            }
+
+            errorMessage = result.GetErrorMessage("記録の追加");
+        }
+        finally
+        {
+            // 成功・失敗にかかわらず追加中を解除
+            isAdding = false;
+        }
+    }
+
+    #endregion
+
+    #region 非公開メソッド
+
+    /// <summary>
+    /// 日付と区分を持った種目選択のURLを作成
+    /// </summary>
+    /// <param name="targetDate">日付</param>
+    /// <param name="targetCategory">区分</param>
+    /// <returns>URL（例：records/new?date=2026-12-28&amp;category=Free）</returns>
+    private static string GetSelectUrl(DateOnly targetDate, Category targetCategory)
+    {
+        return $"records/new?date={PageQuery.Format(targetDate)}&category={targetCategory}";
+    }
+
+    /// <summary>
+    /// 日付を選んだカレンダーのURLを作成
+    /// </summary>
+    /// <returns>URL（例：./?date=2026-12-28）</returns>
+    private string GetCalendarUrl()
+    {
+        return $"./?date={PageQuery.Format(date)}";
+    }
+
+    /// <summary>
+    /// 種目の新規登録のURLを作成（選んでいる区分を初期値にし、戻り先の日付も渡す）
+    /// </summary>
+    /// <returns>URL</returns>
+    private string GetExerciseNewUrl()
+    {
+        return $"exercises/new?category={category}&date={PageQuery.Format(date)}";
+    }
+
+    /// <summary>
+    /// 種目の編集のURLを作成（戻り先の日付も渡す）
+    /// </summary>
+    /// <param name="id">種目ID</param>
+    /// <returns>URL</returns>
+    private string GetExerciseEditUrl(int id)
+    {
+        return $"exercises/{id}/edit?date={PageQuery.Format(date)}";
+    }
+
+    #endregion
+}

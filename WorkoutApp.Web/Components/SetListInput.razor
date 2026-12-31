@@ -1,0 +1,164 @@
+@using System.Globalization
+
+@* セット数とセットごとの回数・重量の入力欄（種目登録の初期値・記録詳細で共通） *@
+<div class="set-list-input">
+    @* セット数：見出しの右に今のセット数を出し、タップしたときだけホイールを開く *@
+    <div class="mb-3 picker-field">
+        <span class="form-label picker-field-label">セット数</span>
+        <WheelPicker TValue="int"
+                     Items="SetCountOptions"
+                     Value="Sets.Count"
+                     ValueChanged="ChangeSetCountAsync"
+                     ItemText="@(n => $"{n}セット")"
+                     AriaLabel="セット数"
+                     Collapsible="true" />
+    </div>
+
+    @* セットごとの回数・重量 *@
+    <span class="form-label">セットごとの回数・重量</span>
+    <ol class="set-list">
+        @for (int i = 0; i < Sets.Count; i++)
+        {
+            int index = i;
+            SetRequest set = Sets[index];
+
+            <li class="set-row">
+                <span class="set-number">@(set.SetNumber)セット目</span>
+                <label class="set-field">
+                    <input type="number" inputmode="numeric" min="@WorkoutLimits.MinReps" max="@WorkoutLimits.MaxReps"
+                           class="form-control @InvalidClass(index, nameof(SetRequest.Reps))"
+                           aria-label="@($"{set.SetNumber}セット目の回数")"
+                           @bind="set.Reps" @bind:culture="CultureInfo.InvariantCulture" />
+                    <span>回</span>
+                </label>
+                <label class="set-field">
+                    <input type="number" inputmode="decimal" step="any"
+                           class="form-control @InvalidClass(index, nameof(SetRequest.Weight))"
+                           placeholder="@(Category == WorkoutApp.Shared.Enums.Category.Bodyweight ? "自重" : "")"
+                           aria-label="@($"{set.SetNumber}セット目の重量（kg）")"
+                           @bind="set.Weight" @bind:culture="CultureInfo.InvariantCulture" />
+                    <span>kg</span>
+                </label>
+            </li>
+        }
+    </ol>
+
+    @if (Category == WorkoutApp.Shared.Enums.Category.Bodyweight)
+    {
+        <div class="form-hint">自重の種目は重量を空欄にできます</div>
+    }
+
+    @* セットに関する入力エラー *@
+    @foreach (string message in GetSetMessages())
+    {
+        <div class="validation-message">@message</div>
+    }
+</div>
+
+@code {
+    #region 定数
+
+    /// <summary>
+    /// セット数の選択肢（1〜10）
+    /// </summary>
+    private static readonly IReadOnlyList<int> SetCountOptions =
+        Enumerable.Range(WorkoutLimits.MinSetCount, WorkoutLimits.MaxSetCount - WorkoutLimits.MinSetCount + 1).ToList();
+
+    #endregion
+
+    #region パラメーター
+
+    /// <summary>
+    /// セットの一覧（この部品の中で直接書き換える）
+    /// </summary>
+    [Parameter, EditorRequired]
+    public List<SetRequest> Sets { get; set; } = [];
+
+    /// <summary>
+    /// 種目の区分（自重なら重量欄に「自重」と表示）
+    /// </summary>
+    [Parameter]
+    public Category? Category { get; set; }
+
+    /// <summary>
+    /// 親の DTO での一覧の項目名（例：Sets、DefaultSets）。エラーの項目名との照合に使う
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string MemberName { get; set; } = "";
+
+    /// <summary>
+    /// 項目名（例：Sets[0].Reps）に対するエラー文を返す処理（省略時はエラー表示なし）
+    /// </summary>
+    [Parameter]
+    public Func<string, IEnumerable<string>>? GetMessages { get; set; }
+
+    /// <summary>
+    /// セット数が変わったときに親へ知らせる処理（前回のエラーを消すなど）
+    /// </summary>
+    [Parameter]
+    public EventCallback SetCountChanged { get; set; }
+
+    #endregion
+
+    #region イベント処理
+
+    /// <summary>
+    /// セット数を変えたら、入力欄の行を増やす・減らす
+    /// ※増やすときは最後のセットをコピーした行を後ろに足し、減らすときは後ろの行から消す
+    /// </summary>
+    /// <param name="count">新しいセット数</param>
+    private Task ChangeSetCountAsync(int count)
+    {
+        SetListEditor.Resize(Sets, count);
+        return SetCountChanged.InvokeAsync();
+    }
+
+    #endregion
+
+    #region 非公開メソッド
+
+    /// <summary>
+    /// 入力エラーがある欄に付けるCSSクラスを取得
+    /// </summary>
+    /// <param name="index">セットの行番号（0 始まり）</param>
+    /// <param name="field">項目名（Reps・Weight）</param>
+    /// <returns>エラーがあれば "invalid"、なければ空</returns>
+    private string InvalidClass(int index, string field)
+    {
+        string name = SetListValidation.GetMemberName(MemberName, index, field);
+        return GetMessages?.Invoke(name).Any() == true ? "invalid" : "";
+    }
+
+    /// <summary>
+    /// セットに関するエラー文をまとめて取得（件数・各セットの番号・回数・重量）
+    /// </summary>
+    /// <returns>エラー文の一覧</returns>
+    private IEnumerable<string> GetSetMessages()
+    {
+        if (GetMessages is null)
+        {
+            yield break;
+        }
+
+        // 一覧全体のエラー（セット数の範囲など）
+        foreach (string message in GetMessages(MemberName))
+        {
+            yield return message;
+        }
+
+        // セットごとのエラー
+        string[] fields = [nameof(SetRequest.SetNumber), nameof(SetRequest.Reps), nameof(SetRequest.Weight)];
+        for (int i = 0; i < Sets.Count; i++)
+        {
+            foreach (string field in fields)
+            {
+                foreach (string message in GetMessages(SetListValidation.GetMemberName(MemberName, i, field)))
+                {
+                    yield return message;
+                }
+            }
+        }
+    }
+
+    #endregion
+}

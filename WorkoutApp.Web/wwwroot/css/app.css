@@ -1,5 +1,39 @@
+/* =========================================================
+   配色（要件定義書「部位の色とボタンの色」で決めた値）
+   ※画面では色の値を直接書かず、この変数名だけを使う
+   ========================================================= */
+:root {
+    /* 部位の色（白文字とのコントラスト比 4.98 以上） */
+    --bp-chest: #C8283C;
+    --bp-shoulders: #B4540A;
+    --bp-back: #1D5FD6;
+    --bp-biceps: #8340C0;
+    --bp-triceps: #A83A8C;
+    --bp-legs: #2E7D32;
+    --bp-abs: #6B5E50;
+
+    /* ボタン・選択中のタブの色（紺） */
+    --brand-navy: #1F3A68;
+    --brand-navy-dark: #162B4F;
+
+    /* 文字・背景・枠 */
+    --text: #1f2328;
+    --text-muted: #5f6670;
+    --surface: #ffffff;
+    --surface-muted: #eef0f3;
+    --selected-gray: #e3e5e8;
+    --border: #d5d8dd;
+    --danger: #b3261e;
+}
+
+/* =========================================================
+   全体
+   ========================================================= */
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    color: var(--text);
+    background: var(--surface);
+    -webkit-text-size-adjust: 100%;
 }
 
 h1:focus {
@@ -7,35 +41,300 @@ h1:focus {
 }
 
 a, .btn-link {
-    color: #0071c1;
+    color: var(--brand-navy);
 }
 
-.btn-primary {
+/* =========================================================
+   ボタン
+   ========================================================= */
+
+/* 主なボタン（記録・追加・保存）：紺 */
+.btn-navy {
     color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+    background-color: var(--brand-navy);
+    border-color: var(--brand-navy);
+    font-weight: 600;
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+    .btn-navy:hover, .btn-navy:active, .btn-navy:focus-visible {
+        color: #fff;
+        background-color: var(--brand-navy-dark);
+        border-color: var(--brand-navy-dark);
+    }
+
+    .btn-navy:disabled {
+        color: #fff;
+        background-color: var(--brand-navy);
+        border-color: var(--brand-navy);
+        opacity: 0.6;
+    }
+
+/* 枠だけのボタン（＜ ＞・今日・編集） */
+.btn-plain {
+    color: var(--brand-navy);
+    background: var(--surface);
+    border: 1px solid var(--border);
 }
 
-.content {
-    padding-top: 1.1rem;
+    .btn-plain:hover, .btn-plain:active {
+        background: var(--surface-muted);
+        color: var(--brand-navy);
+    }
+
+/* 削除ボタン */
+.btn-danger-outline {
+    color: var(--danger);
+    background: var(--surface);
+    border: 1px solid var(--danger);
 }
 
+    .btn-danger-outline:hover, .btn-danger-outline:active {
+        color: #fff;
+        background: var(--danger);
+    }
+
+.btn:focus-visible, .form-control:focus, .form-select:focus {
+    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem rgba(31, 58, 104, 0.45);
+}
+
+/* =========================================================
+   画面の上部（タイトル行）
+   ========================================================= */
+.page-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.25rem;
+    padding: 0.4rem 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+    .page-header h1 {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 700;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+.page-header-start {
+    justify-self: start;
+}
+
+.page-header-end {
+    justify-self: end;
+}
+
+/* 「＜ 戻る」 */
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0 0.25rem;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+/* =========================================================
+   共通の部品
+   ========================================================= */
+
+/* 区切りの見出し */
+.section-title {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+/* 一覧（記録・種目） */
+.item-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--border);
+}
+
+    .item-list > li {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--border);
+    }
+
+/* 一覧の行のタップできる部分 */
+.item-main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 3.5rem;
+    padding: 0.5rem 0.25rem;
+    border: none;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    text-decoration: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+    .item-main:hover, .item-main:active {
+        background: var(--surface-muted);
+        color: inherit;
+    }
+
+    .item-main:disabled {
+        cursor: progress;
+        opacity: 0.6;
+    }
+
+.item-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.item-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.item-sub {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+/* 一覧が空のときの文 */
+.empty-message {
+    padding: 1.5rem 0;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+/* エラー文 */
+.error-message {
+    margin: 0.75rem 0;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.4rem;
+    background: #fdecea;
+    color: var(--danger);
+}
+
+/* 読み込み中 */
+.loading-message {
+    padding: 1.5rem 0;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+/* 見出しの右にホイールを置く項目（部位・セット数）
+   ※左に見出し、右に選んだ値（タップで開くホイール）を並べる */
+.picker-field {
+    display: grid;
+    grid-template-columns: 1fr minmax(8.5rem, 45%);
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.picker-field-label {
+    margin: 0;
+}
+
+/* 区分のタブ・区分の選択ボタン（選択中は紺） */
+.segmented {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 0.6rem;
+    background: var(--surface-muted);
+}
+
+    .segmented button {
+        min-height: 2.5rem;
+        border: none;
+        border-radius: 0.45rem;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-weight: 600;
+    }
+
+        .segmented button[aria-pressed="true"], .segmented button[aria-selected="true"] {
+            background: var(--brand-navy);
+            color: #fff;
+        }
+
+/* 表示だけの項目（記録詳細の区分・部位など） */
+.readonly-value {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.375rem;
+    background: var(--surface-muted);
+    color: var(--text-muted);
+}
+
+/* 種目のメモ（灰色の枠、表示のみ） */
+.readonly-memo {
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    background: var(--surface-muted);
+    color: var(--text-muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* 入力欄の補足 */
+.form-hint {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+/* 画面の一番下のボタン群 */
+.form-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+    .form-actions .btn {
+        min-height: 2.75rem;
+    }
+
+/* =========================================================
+   入力チェック
+   ========================================================= */
 .valid.modified:not([type=checkbox]) {
     outline: 1px solid #26b050;
 }
 
 .invalid {
-    outline: 1px solid red;
+    outline: 1px solid var(--danger);
 }
 
-.validation-message {
-    color: red;
+.validation-message, .validation-errors {
+    color: var(--danger);
+    font-size: 0.85rem;
 }
 
+/* =========================================================
+   Blazor の標準表示（エラー・読み込み中）
+   ========================================================= */
 #blazor-error-ui {
     color-scheme: light only;
     background: lightyellow;
@@ -58,13 +357,13 @@ a, .btn-link {
     }
 
 .blazor-error-boundary {
-    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
-    padding: 1rem 1rem 1rem 3.7rem;
+    padding: 1rem;
+    background: #b32121;
     color: white;
 }
 
     .blazor-error-boundary::after {
-        content: "An error has occurred."
+        content: "エラーが発生しました。"
     }
 
 .loading-progress {
@@ -85,7 +384,7 @@ a, .btn-link {
     }
 
         .loading-progress circle:last-child {
-            stroke: #1b6ec2;
+            stroke: var(--brand-navy);
             stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
             transition: stroke-dasharray 0.05s ease-in-out;
         }
@@ -100,16 +399,3 @@ a, .btn-link {
     .loading-progress-text:after {
         content: var(--blazor-load-percentage-text, "Loading");
     }
-
-code {
-    color: #c02d76;
-}
-
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
-    text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-    text-align: start;
-}

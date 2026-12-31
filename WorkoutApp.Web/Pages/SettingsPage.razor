@@ -1,0 +1,47 @@
+@page "/settings"
+
+<PageTitle>設定 - 筋ログ</PageTitle>
+
+@* 上部：タイトルだけ *@
+<header class="page-header">
+    <div class="page-header-start"></div>
+    <h1>設定</h1>
+    <div class="page-header-end"></div>
+</header>
+
+@* 設定の項目一覧（行をタップするとその画面へ） *@
+<h2 class="section-title">ヘルプ</h2>
+<ul class="item-list">
+    <li>
+        <a class="item-main settings-link" href="settings/help">
+            <span class="item-text">
+                <span class="item-name">使い方</span>
+                <span class="item-sub">記録のしかた・カレンダーの見方</span>
+            </span>
+            <span class="settings-chevron" aria-hidden="true">›</span>
+        </a>
+    </li>
+</ul>
+
+<h2 class="section-title">このアプリについて</h2>
+<ul class="item-list">
+    @* 表示だけの行（タップしても何も起きない） *@
+    <li class="settings-info">
+        <span>バージョン</span>
+        <span class="settings-info-value">@AppVersion</span>
+    </li>
+</ul>
+
+@* 画面下のメニュー *@
+<BottomTabBar />
+
+@code {
+    #region プロパティ
+
+    /// <summary>
+    /// アプリのバージョン（プロジェクトの Version。例：1.0.0）
+    /// </summary>
+    private static string AppVersion => typeof(SettingsPage).Assembly.GetName().Version?.ToString(3) ?? "-";
+
+    #endregion
+}
