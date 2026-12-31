@@ -1,0 +1,4 @@
+/* フォームはタイトル行との間を空ける */
+.exercise-form {
+    margin-top: 1rem;
+}

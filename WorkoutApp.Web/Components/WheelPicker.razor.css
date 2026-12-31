@@ -1,0 +1,88 @@
+/* ホイールピッカー（1行の高さ × 3行） */
+.wheel-picker {
+    --wp-item-height: 2.75rem;
+    position: relative;
+    height: calc(var(--wp-item-height) * 3);
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+    background: var(--surface);
+    overflow: hidden;
+}
+
+/* 真ん中の行の帯（スクロールしても動かない） */
+.wp-highlight {
+    position: absolute;
+    inset: var(--wp-item-height) 0 auto 0;
+    height: var(--wp-item-height);
+    background: var(--selected-gray);
+    border-block: 1px solid var(--border);
+    pointer-events: none;
+}
+
+/* スクロールする部分
+   ※上下に1行ぶんの余白を入れ、先頭と最後の行も真ん中に止められるようにする
+   ※scroll-snap で、指を離すと行がちょうど真ん中に止まる */
+.wp-scroller {
+    position: relative;
+    height: 100%;
+    overflow-y: scroll;
+    padding-block: var(--wp-item-height);
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+    .wp-scroller::-webkit-scrollbar {
+        display: none;
+    }
+
+    .wp-scroller:focus-visible {
+        outline: 2px solid var(--brand-navy);
+        outline-offset: -2px;
+    }
+
+/* 1行 */
+.wp-item {
+    height: var(--wp-item-height);
+    line-height: var(--wp-item-height);
+    text-align: center;
+    scroll-snap-align: center;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+/* 選択中の行 */
+.wp-item.is-selected {
+    color: var(--text);
+    font-weight: 700;
+}
+
+/* 閉じているとき：選んだ値だけの1行（タップで開く） */
+.wp-collapsed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+    .wp-collapsed:focus-visible {
+        outline: 2px solid var(--brand-navy);
+        outline-offset: -2px;
+    }
+
+/* 開けることを示す下向きの印 */
+.wp-caret {
+    color: var(--text-muted);
+    font-weight: 400;
+}

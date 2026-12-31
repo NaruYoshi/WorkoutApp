@@ -1,0 +1,38 @@
+/* セットごとの入力行 */
+.set-list {
+    list-style: none;
+    margin: 0 0 0.25rem;
+    padding: 0;
+}
+
+.set-row {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr 1fr;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.set-number {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.set-field {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+}
+
+    .set-field input {
+        min-width: 0;
+        text-align: right;
+    }
+
+    .set-field span {
+        flex-shrink: 0;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+    }

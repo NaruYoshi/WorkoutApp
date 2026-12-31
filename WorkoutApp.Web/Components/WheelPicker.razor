@@ -1,0 +1,329 @@
+@typeparam TValue
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (Collapsible && !_expanded)
+{
+    @* 閉じているとき：選んだ値だけを1行で表示（タップで開く） *@
+    <button type="button"
+            class="wp-collapsed"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-label="@($"{AriaLabel}：{SelectedText}（タップで変更）")"
+            @onclick="Expand">
+        <span>@SelectedText</span>
+        <span class="wp-caret" aria-hidden="true">▾</span>
+    </button>
+}
+else
+{
+    @* 開いているとき：上下にスクロールして選ぶ（3行ぶんの高さで、真ん中の行が選択中） *@
+    <div class="wheel-picker" @onfocusout="HandleFocusOutAsync">
+        @* 選択中の行の背景（スクロールしても動かない帯） *@
+        <div class="wp-highlight" aria-hidden="true"></div>
+
+        <div class="wp-scroller" @ref="_scroller" role="listbox" tabindex="0" aria-label="@AriaLabel">
+            @for (int i = 0; i < Items.Count; i++)
+            {
+                int index = i;
+                bool selected = index == DisplayIndex;
+
+                <div class="wp-item @(selected ? "is-selected" : "")"
+                     role="option"
+                     aria-selected="@(selected ? "true" : "false")"
+                     @onclick="() => SelectByTapAsync(index)">@ItemText(Items[index])</div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    #region フィールド
+
+    /// <summary>
+    /// スクロールする要素（JavaScript に渡す）
+    /// </summary>
+    private ElementReference _scroller;
+
+    /// <summary>
+    /// 読み込んだ JavaScript モジュール（wheelPicker.js）
+    /// </summary>
+    private IJSObjectReference? _module;
+
+    /// <summary>
+    /// JavaScript から呼び返してもらうための自分自身への参照
+    /// </summary>
+    private DotNetObjectReference<WheelPicker<TValue>>? _selfReference;
+
+    /// <summary>
+    /// 画面上で真ん中に表示している行番号（Value が外から変わったときのスクロール判定用）
+    /// </summary>
+    private int _scrolledIndex = -1;
+
+    /// <summary>
+    /// ホイールを開いているかどうか（Collapsible のときだけ使う）
+    /// </summary>
+    private bool _expanded;
+
+    /// <summary>
+    /// 表示中のホイールに JavaScript のスクロール監視を付けたかどうか
+    /// </summary>
+    private bool _attached;
+
+    /// <summary>
+    /// 開いた直後にホイールへフォーカスを移すかどうか
+    /// </summary>
+    private bool _focusAfterAttach;
+
+    #endregion
+
+    #region パラメーター
+
+    /// <summary>
+    /// 選択肢の一覧（上から順）
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>
+    /// 選択中の値
+    /// </summary>
+    [Parameter]
+    public TValue? Value { get; set; }
+
+    /// <summary>
+    /// 選択が変わったときに親へ知らせる処理（@bind-Value で使う）
+    /// </summary>
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    /// <summary>
+    /// 選択肢の表示文字を作る処理（省略時は ToString）
+    /// </summary>
+    [Parameter]
+    public Func<TValue, string> ItemText { get; set; } = item => item?.ToString() ?? "";
+
+    /// <summary>
+    /// 読み上げ用の名前（例：部位）
+    /// </summary>
+    [Parameter]
+    public string? AriaLabel { get; set; }
+
+    /// <summary>
+    /// ふだんは選んだ値だけを表示し、タップしたときだけホイールを開くかどうか
+    /// ※開いたホイールは、行をタップするか、ほかの場所をタップすると閉じる
+    /// </summary>
+    [Parameter]
+    public bool Collapsible { get; set; }
+
+    #endregion
+
+    #region プロパティ
+
+    /// <summary>
+    /// 選択中の値の行番号（一覧にない値なら先頭の行）
+    /// </summary>
+    private int DisplayIndex
+    {
+        get
+        {
+            for (int i = 0; i < Items.Count; i++)
+            {
+                if (EqualityComparer<TValue>.Default.Equals(Items[i], Value))
+                {
+                    return i;
+                }
+            }
+
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// 選択中の値の表示文字
+    /// </summary>
+    private string SelectedText => Items.Count == 0 ? "" : ItemText(Items[DisplayIndex]);
+
+    /// <summary>
+    /// ホイールが画面に出ているかどうか
+    /// </summary>
+    private bool IsWheelVisible => !Collapsible || _expanded;
+
+    #endregion
+
+    #region ライフサイクル
+
+    /// <summary>
+    /// 描画後の処理（ホイールが出たら JavaScript を準備し、以降は Value の変化に合わせてスクロール）
+    /// </summary>
+    /// <param name="firstRender">初回の描画かどうか</param>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!IsWheelVisible)
+        {
+            return;
+        }
+
+        // JavaScript モジュールは最初に1回だけ読み込む
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/wheelPicker.js");
+        _selfReference ??= DotNetObjectReference.Create(this);
+
+        if (!_attached)
+        {
+            // ホイールが出たら、スクロールの監視を開始して選択中の行を真ん中に表示
+            _attached = true;
+            _scrolledIndex = DisplayIndex;
+            await _module.InvokeVoidAsync("init", _scroller, _selfReference, _scrolledIndex);
+
+            // 開いた直後は、キーボードの上下キーでも選べるようフォーカスを移す
+            if (_focusAfterAttach)
+            {
+                _focusAfterAttach = false;
+                await _scroller.FocusAsync();
+            }
+
+            return;
+        }
+
+        // 親が Value を変えた場合（データの読み込み後など）は、その行までスクロール
+        if (_scrolledIndex != DisplayIndex)
+        {
+            _scrolledIndex = DisplayIndex;
+            await _module.InvokeVoidAsync("scrollToIndex", _scroller, _scrolledIndex, false);
+        }
+    }
+
+    #endregion
+
+    #region イベント処理
+
+    /// <summary>
+    /// スクロールが止まった行を選択（JavaScript から呼ばれる）
+    /// </summary>
+    /// <param name="index">止まった行番号</param>
+    [JSInvokable]
+    public Task OnScrollSettled(int index)
+    {
+        _scrolledIndex = index;
+        return ChangeValueAsync(index);
+    }
+
+    /// <summary>
+    /// 閉じた表示をタップしたら、ホイールを開く
+    /// </summary>
+    private void Expand()
+    {
+        _expanded = true;
+        _attached = false;
+        _focusAfterAttach = true;
+    }
+
+    /// <summary>
+    /// タップした行を選択（開閉式なら選んだあと閉じる）
+    /// </summary>
+    /// <param name="index">タップした行番号</param>
+    private async Task SelectByTapAsync(int index)
+    {
+        await ChangeValueAsync(index);
+
+        if (Collapsible)
+        {
+            await CollapseAsync();
+            return;
+        }
+
+        // 開閉式でなければ、タップした行を真ん中までスクロール
+        _scrolledIndex = index;
+        if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("scrollToIndex", _scroller, index, true);
+        }
+    }
+
+    /// <summary>
+    /// ホイールの外をタップしてフォーカスが外れたら閉じる（開閉式のときだけ）
+    /// </summary>
+    private async Task HandleFocusOutAsync()
+    {
+        if (Collapsible && _expanded)
+        {
+            await CollapseAsync();
+        }
+    }
+
+    #endregion
+
+    #region 非公開メソッド
+
+    /// <summary>
+    /// 行番号の値を選択中にし、親へ知らせる
+    /// </summary>
+    /// <param name="index">行番号</param>
+    private async Task ChangeValueAsync(int index)
+    {
+        if (index < 0 || index >= Items.Count)
+        {
+            return;
+        }
+
+        // 同じ値なら何もしない
+        TValue selected = Items[index];
+        if (EqualityComparer<TValue>.Default.Equals(selected, Value))
+        {
+            return;
+        }
+
+        Value = selected;
+        await ValueChanged.InvokeAsync(selected);
+    }
+
+    /// <summary>
+    /// ホイールを閉じる（スクロールの監視を終了）
+    /// </summary>
+    private async Task CollapseAsync()
+    {
+        if (!_expanded)
+        {
+            return;
+        }
+
+        _expanded = false;
+        if (_module is not null && _attached)
+        {
+            await _module.InvokeVoidAsync("dispose", _scroller);
+        }
+
+        _attached = false;
+    }
+
+    #endregion
+
+    #region 後片付け
+
+    /// <summary>
+    /// 後片付け（スクロールの監視を終了し、JavaScript との参照を解放）
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                if (_attached)
+                {
+                    await _module.InvokeVoidAsync("dispose", _scroller);
+                }
+
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // ページを閉じた後などで JavaScript に届かない場合は、解放済みとして扱う
+        }
+
+        _selfReference?.Dispose();
+    }
+
+    #endregion
+}

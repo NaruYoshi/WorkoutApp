@@ -1,0 +1,112 @@
+/* 月表示のカレンダー */
+.month-calendar {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* 1週間 = 7列 */
+.mc-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+/* 曜日の見出し */
+.mc-weekday {
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    padding: 0.2rem 0;
+}
+
+/* 日付の枠 */
+.mc-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    /* 高さは、マークが2段（3〜4部位）の日に合わせて固定
+       ※部位の数で週ごとの高さが変わらないよう、マークがない日も同じ高さにする
+       ※上下の余白0.4rem ＋ 日付1.6rem ＋ マーク2段（1.1rem×2）＋ すき間 ≒ 4.5rem */
+    height: 4.5rem;
+    padding: 0.2rem 0.1rem;
+    overflow: hidden;
+    border: none;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+    .mc-day:focus-visible {
+        outline: 2px solid var(--brand-navy);
+        outline-offset: -2px;
+    }
+
+/* 前後の月の空き枠 */
+.mc-empty {
+    cursor: default;
+}
+
+/* 選んでいる日（灰色） */
+.mc-day.is-selected {
+    background: var(--selected-gray);
+}
+
+/* 日付の数字
+   ※丸の中で上下左右の中央にそろうよう、正方形の枠の中で flex で中央に置く */
+.mc-date {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 今日：数字を紺の丸で囲む */
+.mc-day.is-today .mc-date {
+    background: var(--brand-navy);
+    color: #fff;
+    font-weight: 700;
+}
+
+/* 日曜・土曜の色 */
+.is-sunday .mc-date, .mc-weekday.is-sunday {
+    color: #c62828;
+}
+
+.is-saturday .mc-date, .mc-weekday.is-saturday {
+    color: #1d5fd6;
+}
+
+.mc-day.is-today.is-sunday .mc-date, .mc-day.is-today.is-saturday .mc-date {
+    color: #fff;
+}
+
+/* 部位マーク（2×2） */
+.mc-badges {
+    display: grid;
+    grid-template-columns: repeat(2, 1.1rem);
+    gap: 2px;
+    justify-content: center;
+}
+
+/* 「+n」 */
+.mc-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 0.3em;
+    background: var(--surface-muted);
+    color: var(--text);
+    font-size: 0.6rem;
+    font-weight: 700;
+}

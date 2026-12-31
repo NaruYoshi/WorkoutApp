@@ -1,0 +1,23 @@
+@* 部位マーク：角丸の四角に部位の文字を入れ、部位の色で塗る（文字は白） *@
+<span class="bp-badge bp-badge--@Size.ToString().ToLowerInvariant()"
+      style="background-color: var(@BodyPartDisplay.GetCssVariable(BodyPart))"
+      role="img"
+      aria-label="@BodyPartDisplay.GetLabel(BodyPart)">@BodyPartDisplay.GetMark(BodyPart)</span>
+
+@code {
+    #region パラメーター
+
+    /// <summary>
+    /// 表示する部位
+    /// </summary>
+    [Parameter, EditorRequired]
+    public BodyPart BodyPart { get; set; }
+
+    /// <summary>
+    /// マークの大きさ（カレンダーの枠は Small、一覧は Medium）
+    /// </summary>
+    [Parameter]
+    public BadgeSize Size { get; set; } = BadgeSize.Medium;
+
+    #endregion
+}

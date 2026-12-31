@@ -1,0 +1,336 @@
+@page "/records/{Id:int}"
+@using System.ComponentModel.DataAnnotations
+@inject RecordApiClient RecordApi
+@inject NavigationManager Navigation
+
+<PageTitle>記録の詳細 - 筋ログ</PageTitle>
+
+@* 上部：戻る（保存せずにカレンダーへ）・タイトル *@
+<header class="page-header">
+    <div class="page-header-start">
+        <a class="back-link" href="@GetCalendarUrl()">＜ 戻る</a>
+    </div>
+    <h1>記録の詳細</h1>
+    <div class="page-header-end"></div>
+</header>
+
+@if (detail is null || edit is null)
+{
+    @if (loadError is not null)
+    {
+        @* 記録が見つからない・APIにつながらない *@
+        <p class="error-message" role="alert">@loadError</p>
+        <a href="./">カレンダーに戻る</a>
+    }
+    else
+    {
+        <p class="loading-message">読み込み中…</p>
+    }
+}
+else
+{
+    <div class="record-detail">
+        @* 日付・種目名（表示のみ） *@
+        <p class="record-date">@DateDisplay.FormatFull(detail.Date)</p>
+        <h2 class="record-name">@detail.ExerciseName</h2>
+
+        @* 区分・部位（種目のもの。表示のみ） *@
+        <div class="readonly-row mb-1">
+            <div>
+                <span class="form-label">区分（表示）</span>
+                <div class="readonly-value">@CategoryDisplay.GetLabel(detail.Category)</div>
+            </div>
+            <div>
+                <span class="form-label">部位（表示）</span>
+                <div class="readonly-value">
+                    <BodyPartBadge BodyPart="detail.BodyPart" Size="BadgeSize.Small" />
+                    @BodyPartDisplay.GetLabel(detail.BodyPart)
+                </div>
+            </div>
+        </div>
+        <p class="form-hint mb-3">区分・部位を変えるときは、種目を編集してください</p>
+
+        @* セット数とセットごとの回数・重量（セット数を変えると行数が変わる） *@
+        <div class="mb-3">
+            <SetListInput Sets="edit.Sets"
+                          Category="detail.Category"
+                          MemberName="@nameof(UpdateRecordRequest.Sets)"
+                          GetMessages="GetMessages"
+                          SetCountChanged="ClearErrors" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="record-memo">メモ（この記録）</label>
+            <textarea id="record-memo" class="form-control" rows="3" maxlength="@WorkoutLimits.MemoMaxLength"
+                      @bind="edit.Memo"></textarea>
+        </div>
+
+        @* URL：入力があれば別タブで開ける *@
+        <div class="mb-3">
+            <label class="form-label" for="record-url">URL</label>
+            <div class="url-row">
+                <input id="record-url" type="url" inputmode="url" class="form-control" placeholder="https://"
+                       maxlength="@WorkoutLimits.UrlMaxLength"
+                       @bind="edit.Url" @bind:event="oninput" />
+                @if (CanOpenUrl)
+                {
+                    <a class="btn btn-plain" href="@edit.Url" target="_blank" rel="noopener noreferrer">開く</a>
+                }
+            </div>
+        </div>
+
+        @* 種目のメモ（種目の今のメモ。表示のみ） *@
+        <div class="mb-3">
+            <span class="form-label">種目のメモ</span>
+            <div class="readonly-memo">@(string.IsNullOrEmpty(detail.ExerciseMemo) ? "（なし）" : detail.ExerciseMemo)</div>
+        </div>
+
+        @* セット以外の入力エラー（URL・メモ）と、保存の失敗 *@
+        @foreach (ValidationResult error in validationErrors.Where(e => !IsSetError(e)))
+        {
+            <div class="validation-message" role="alert">@error.ErrorMessage</div>
+        }
+        @if (errorMessage is not null)
+        {
+            <p class="error-message" role="alert">@errorMessage</p>
+        }
+
+        <div class="form-actions">
+            @* 送信中はボタンを無効化し、二重送信を防止 *@
+            <button type="button" class="btn btn-navy" disabled="@isBusy" @onclick="SaveAsync">保存</button>
+
+            @* 確認ダイアログは出さず、押したらそのまま削除 *@
+            <button type="button" class="btn btn-danger-outline" disabled="@isBusy" @onclick="DeleteAsync">この記録を削除</button>
+        </div>
+    </div>
+}
+
+@code {
+    #region 定数
+
+    /// <summary>
+    /// URL の形式チェック（入力チェックと同じルールで「開く」を出すか決める）
+    /// </summary>
+    private static readonly HttpUrlAttribute UrlRule = new();
+
+    #endregion
+
+    #region フィールド
+
+    /// <summary>
+    /// APIから取得した記録（最後に保存された状態）
+    /// </summary>
+    private RecordDetailResponse? detail;
+
+    /// <summary>
+    /// 画面の中だけで使う編集用のコピー
+    /// ※「保存」を押したときだけ API に送り、「戻る」ではそのまま捨てる
+    /// </summary>
+    private UpdateRecordRequest? edit;
+
+    /// <summary>
+    /// 入力チェックのエラー
+    /// </summary>
+    private List<ValidationResult> validationErrors = [];
+
+    /// <summary>
+    /// 記録を読み込めなかったときのメッセージ
+    /// </summary>
+    private string? loadError;
+
+    /// <summary>
+    /// 保存・削除に失敗したときのメッセージ
+    /// </summary>
+    private string? errorMessage;
+
+    /// <summary>
+    /// 保存・削除の通信中かどうか（二重送信防止）
+    /// </summary>
+    private bool isBusy;
+
+    #endregion
+
+    #region パラメーター
+
+    /// <summary>
+    /// 記録ID
+    /// </summary>
+    [Parameter]
+    public int Id { get; set; }
+
+    #endregion
+
+    #region プロパティ
+
+    /// <summary>
+    /// 「開く」リンクを出せるURLが入っているかどうか
+    /// </summary>
+    private bool CanOpenUrl => !string.IsNullOrWhiteSpace(edit?.Url) && UrlRule.IsValid(edit.Url);
+
+    #endregion
+
+    #region ライフサイクル
+
+    /// <summary>
+    /// 記録を読み込み、編集用のコピーを作成
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        detail = null;
+        edit = null;
+        loadError = null;
+        errorMessage = null;
+        validationErrors = [];
+
+        ApiResult<RecordDetailResponse> result = await RecordApi.GetAsync(Id);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            loadError = result.GetErrorMessage("記録の取得");
+            return;
+        }
+
+        detail = result.Value;
+        edit = new UpdateRecordRequest
+        {
+            Url = detail.Url,
+            Memo = detail.Memo,
+            Sets = SetListEditor.ToRequests(detail.Sets),
+        };
+    }
+
+    #endregion
+
+    #region イベント処理
+
+    /// <summary>
+    /// セット数が変わったら、前回の入力エラーを消す（行が変わったため）
+    /// </summary>
+    private void ClearErrors()
+    {
+        validationErrors = [];
+    }
+
+    /// <summary>
+    /// 入力をチェックし、記録とセットをまとめて保存してカレンダーへ戻る
+    /// </summary>
+    private async Task SaveAsync()
+    {
+        if (detail is null || edit is null || isBusy)
+        {
+            return;
+        }
+
+        errorMessage = null;
+
+        // API と同じルール（Shared の DTO）で入力をチェック
+        validationErrors = Validate(edit, detail.Category);
+        if (validationErrors.Count > 0)
+        {
+            return;
+        }
+
+        isBusy = true;
+
+        try
+        {
+            ApiResult result = await RecordApi.UpdateAsync(detail.Id, edit);
+            if (result.IsSuccess)
+            {
+                Navigation.NavigateTo(GetCalendarUrl());
+                return;
+            }
+
+            errorMessage = result.GetErrorMessage("保存");
+        }
+        finally
+        {
+            // 成功・失敗にかかわらず通信中を解除
+            isBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// 記録を削除し、カレンダーへ戻る（確認ダイアログは出さない）
+    /// </summary>
+    private async Task DeleteAsync()
+    {
+        if (detail is null || isBusy)
+        {
+            return;
+        }
+
+        isBusy = true;
+        errorMessage = null;
+
+        try
+        {
+            ApiResult result = await RecordApi.DeleteAsync(detail.Id);
+            if (result.IsSuccess)
+            {
+                Navigation.NavigateTo(GetCalendarUrl());
+                return;
+            }
+
+            errorMessage = result.GetErrorMessage("削除");
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    #endregion
+
+    #region 非公開メソッド
+
+    /// <summary>
+    /// 編集内容を入力チェック
+    /// ※DTO の属性・Validate に加えて、種目の区分による重量の必須チェックも行う
+    /// </summary>
+    /// <param name="request">編集内容</param>
+    /// <param name="category">種目の区分</param>
+    /// <returns>エラーの一覧（なければ空）</returns>
+    private static List<ValidationResult> Validate(UpdateRecordRequest request, Category category)
+    {
+        // DTO のルール（URL・メモ・セットの件数と範囲）
+        var results = new List<ValidationResult>();
+        Validator.TryValidateObject(request, new ValidationContext(request), results, validateAllProperties: true);
+
+        // 自重以外の種目で重量が空のセットは、その行ごとにエラー
+        results.AddRange(SetListValidation.ValidateWeightRequired(request.Sets, category, nameof(UpdateRecordRequest.Sets)));
+        return results;
+    }
+
+    /// <summary>
+    /// 項目名（例：Sets[0].Reps）に対するエラー文を取得（セットの入力欄の部品に渡す）
+    /// </summary>
+    /// <param name="memberName">項目名</param>
+    /// <returns>エラー文の一覧</returns>
+    private IEnumerable<string> GetMessages(string memberName)
+    {
+        return validationErrors
+            .Where(e => e.MemberNames.Contains(memberName))
+            .Select(e => e.ErrorMessage ?? "");
+    }
+
+    /// <summary>
+    /// セットに関するエラーかどうか（セットの入力欄の下に出すため、画面下のエラー一覧からは除く）
+    /// </summary>
+    /// <param name="error">エラー</param>
+    /// <returns>セットに関するエラーなら true</returns>
+    private static bool IsSetError(ValidationResult error)
+    {
+        return error.MemberNames.Any(m => m.StartsWith(nameof(UpdateRecordRequest.Sets), StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// 記録の日付を選んだカレンダーのURLを作成
+    /// </summary>
+    /// <returns>URL（記録を読み込めていなければ今日のカレンダー）</returns>
+    private string GetCalendarUrl()
+    {
+        return detail is null ? "./" : $"./?date={PageQuery.Format(detail.Date)}";
+    }
+
+    #endregion
+}

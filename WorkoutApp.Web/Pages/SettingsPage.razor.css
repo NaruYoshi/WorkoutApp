@@ -1,0 +1,24 @@
+/* 設定の行：右端に「›」を出す */
+.settings-link {
+    justify-content: space-between;
+}
+
+/* 表示だけの行（左に項目名、右に値） */
+.settings-info {
+    justify-content: space-between;
+    min-height: 3.5rem;
+    padding: 0.5rem 0.25rem;
+}
+
+.settings-info-value {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.settings-chevron {
+    flex-shrink: 0;
+    padding-right: 0.25rem;
+    color: var(--text-muted);
+    font-size: 1.4rem;
+    line-height: 1;
+}

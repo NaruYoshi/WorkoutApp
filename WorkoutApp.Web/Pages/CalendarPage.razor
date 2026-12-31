@@ -1,0 +1,379 @@
+@page "/"
+@inject CalendarApiClient CalendarApi
+@inject RecordApiClient RecordApi
+@inject NavigationManager Navigation
+
+<PageTitle>筋ログ</PageTitle>
+
+@* 画面の高さに収め、記録一覧だけをスクロールさせる枠 *@
+<div class="calendar-page">
+
+@* 上部：トレーニング日数・年月と移動ボタン・「記録」ボタン *@
+<header class="page-header">
+    <div class="page-header-start training-days">
+        <span class="training-days-label">トレーニング日数</span>
+        <span class="training-days-value">@(calendar?.TrainingDays ?? 0)日</span>
+    </div>
+    <div class="month-nav">
+        <button type="button" class="month-nav-arrow" aria-label="前の月" @onclick="() => MoveMonthAsync(-1)">‹</button>
+        <h1 class="month-nav-title">@(displayYear)年@(displayMonth)月</h1>
+        <button type="button" class="month-nav-arrow" aria-label="次の月" @onclick="() => MoveMonthAsync(1)">›</button>
+    </div>
+    <div class="page-header-end">
+        <a class="btn btn-navy" href="@GetRecordNewUrl()">記録</a>
+    </div>
+</header>
+
+@if (calendarError is not null)
+{
+    <p class="error-message" role="alert">@calendarError</p>
+}
+
+@* カレンダー：左右にスワイプすると前月・翌月へ移動 *@
+<div class="calendar-swipe-area"
+     @ontouchstart="OnCalendarTouchStart"
+     @ontouchend="OnCalendarTouchEnd">
+    <MonthCalendar Year="displayYear"
+                   Month="displayMonth"
+                   Days="calendar?.Days ?? []"
+                   SelectedDate="selectedDate"
+                   SelectedDateChanged="SelectDate"
+                   Today="today" />
+</div>
+
+@* 選んだ日の記録一覧（見出しの右に「今日」ボタン） *@
+<div class="records-heading">
+    <h2 class="section-title">@DateDisplay.FormatMonthDay(selectedDate)の記録</h2>
+    <button type="button" class="btn btn-plain btn-sm today-button" @onclick="GoToToday">今日</button>
+</div>
+
+@* 記録一覧：多いときはこの中だけスクロール *@
+<div class="records-scroll">
+@if (recordsError is not null)
+{
+    <p class="error-message" role="alert">@recordsError</p>
+}
+else if (records is null)
+{
+    <p class="loading-message">読み込み中…</p>
+}
+else if (records.Count == 0)
+{
+    <p class="empty-message">記録はありません</p>
+}
+else
+{
+    <ul class="item-list">
+        @foreach (RecordSummaryResponse record in records)
+        {
+            @* 左にスワイプすると右側の「削除」が出る（横スクロール＋scroll-snap で実現） *@
+            <li class="swipe-row" @key="record.Id">
+                <div class="swipe-track">
+                    <a class="item-main swipe-main" href="records/@record.Id">
+                        <BodyPartBadge BodyPart="record.BodyPart" />
+                        <span class="item-text">
+                            <span class="item-name">@record.ExerciseName</span>
+                            <span class="item-sub">@CategoryDisplay.GetLabel(record.Category) · @(record.SetCount)セット</span>
+                        </span>
+                    </a>
+
+                    @* 確認ダイアログは出さず、押したらそのまま削除 *@
+                    <button type="button"
+                            class="swipe-delete"
+                            disabled="@(deletingRecordId is not null)"
+                            aria-label="@($"{record.ExerciseName}の記録を削除")"
+                            @onclick="() => DeleteRecordAsync(record.Id)">削除</button>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+</div>
+
+</div>
+
+@* 画面下のメニュー *@
+<BottomTabBar />
+
+@code {
+    #region フィールド
+
+    /// <summary>
+    /// 今日の日付（ブラウザの現地時刻）
+    /// </summary>
+    private DateOnly today;
+
+    /// <summary>
+    /// 選んでいる日付
+    /// </summary>
+    private DateOnly selectedDate;
+
+    /// <summary>
+    /// 表示中の年
+    /// </summary>
+    private int displayYear;
+
+    /// <summary>
+    /// 表示中の月
+    /// </summary>
+    private int displayMonth;
+
+    /// <summary>
+    /// 表示中の月のカレンダー情報（未取得なら null）
+    /// </summary>
+    private CalendarMonthResponse? calendar;
+
+    /// <summary>
+    /// 選んだ日の記録一覧（読み込み中は null）
+    /// </summary>
+    private List<RecordSummaryResponse>? records;
+
+    /// <summary>
+    /// カレンダーの取得に失敗したときのメッセージ
+    /// </summary>
+    private string? calendarError;
+
+    /// <summary>
+    /// 記録一覧の取得に失敗したときのメッセージ
+    /// </summary>
+    private string? recordsError;
+
+    /// <summary>
+    /// 削除中の記録ID（削除中でなければ null。二重タップ防止）
+    /// </summary>
+    private int? deletingRecordId;
+
+    /// <summary>
+    /// カレンダーに指を置いた位置（指が触れていなければ null）
+    /// </summary>
+    private (double X, double Y)? touchStart;
+
+    #endregion
+
+    #region 定数
+
+    /// <summary>
+    /// 月を移動したとみなす横方向の最小移動量（px）
+    /// </summary>
+    private const double SwipeMinDistance = 50;
+
+    #endregion
+
+    #region パラメーター
+
+    /// <summary>
+    /// URLの ?date=yyyy-MM-dd（選ぶ日付。なければ今日）
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "date")]
+    public string? DateQueryValue { get; set; }
+
+    #endregion
+
+    #region ライフサイクル
+
+    /// <summary>
+    /// URLのクエリが変わるたびに、選ぶ日付を決めてデータを読み込む
+    /// ※同じページのままクエリだけ変わることがあるため、OnInitializedAsync ではなくここで読み込む
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        today = PageQuery.Today();
+        selectedDate = PageQuery.ParseDate(DateQueryValue) ?? today;
+
+        // 選んだ日付が表示中の月と違えば、その月を表示し直す（初回もここで読み込む）
+        if (calendar is null || selectedDate.Year != displayYear || selectedDate.Month != displayMonth)
+        {
+            displayYear = selectedDate.Year;
+            displayMonth = selectedDate.Month;
+            await Task.WhenAll(LoadCalendarAsync(), LoadRecordsAsync());
+        }
+        else
+        {
+            await LoadRecordsAsync();
+        }
+    }
+
+    #endregion
+
+    #region イベント処理
+
+    /// <summary>
+    /// 日付をタップしたら、URL の date を変えて選択
+    /// ※履歴を積み重ねないよう、今のURLを置き換える
+    /// </summary>
+    /// <param name="date">タップした日付</param>
+    private void SelectDate(DateOnly date)
+    {
+        Navigation.NavigateTo(GetCalendarUrl(date), replace: true);
+    }
+
+    /// <summary>
+    /// 前月・翌月を表示
+    /// </summary>
+    /// <param name="offset">移動する月数（-1 = 前月、1 = 翌月）</param>
+    private async Task MoveMonthAsync(int offset)
+    {
+        DateOnly target = new DateOnly(displayYear, displayMonth, 1).AddMonths(offset);
+        displayYear = target.Year;
+        displayMonth = target.Month;
+        await LoadCalendarAsync();
+    }
+
+    /// <summary>
+    /// カレンダーに指が触れたら、その位置を覚える
+    /// </summary>
+    /// <param name="e">タッチの情報</param>
+    private void OnCalendarTouchStart(TouchEventArgs e)
+    {
+        // 2本指（拡大など）はスワイプとして扱わない
+        touchStart = e.Touches.Length == 1
+            ? (e.Touches[0].ClientX, e.Touches[0].ClientY)
+            : null;
+    }
+
+    /// <summary>
+    /// 指を離したとき、横に大きく動いていれば前月・翌月へ移動
+    /// ※左へスワイプ＝翌月、右へスワイプ＝前月（ページをめくる向き）
+    /// </summary>
+    /// <param name="e">タッチの情報</param>
+    private async Task OnCalendarTouchEnd(TouchEventArgs e)
+    {
+        if (touchStart is not { } start || e.ChangedTouches.Length == 0)
+        {
+            return;
+        }
+
+        touchStart = null;
+        double dx = e.ChangedTouches[0].ClientX - start.X;
+        double dy = e.ChangedTouches[0].ClientY - start.Y;
+
+        // 縦のスクロールや小さな指のぶれは無視（横の動きが縦の1.5倍以上のときだけ）
+        if (Math.Abs(dx) < SwipeMinDistance || Math.Abs(dx) < Math.Abs(dy) * 1.5)
+        {
+            return;
+        }
+
+        await MoveMonthAsync(dx < 0 ? 1 : -1);
+    }
+
+    /// <summary>
+    /// 今月を表示し、今日を選ぶ
+    /// </summary>
+    private async Task GoToToday()
+    {
+        today = PageQuery.Today();
+
+        // 表示中の月が今月でなければ、今月を読み込み直す
+        // ※URLが変わらない（すでに今日を選んでいる）場合は OnParametersSetAsync が呼ばれないため、ここで読み込む
+        if (displayYear != today.Year || displayMonth != today.Month)
+        {
+            displayYear = today.Year;
+            displayMonth = today.Month;
+            await LoadCalendarAsync();
+        }
+
+        // 今日を選ぶ（記録一覧は OnParametersSetAsync で読み込む）
+        if (selectedDate != today)
+        {
+            Navigation.NavigateTo(GetCalendarUrl(today), replace: true);
+        }
+    }
+
+    /// <summary>
+    /// スワイプで出した「削除」を押したら、記録を削除してカレンダーと一覧を読み込み直す
+    /// </summary>
+    /// <param name="recordId">削除する記録ID</param>
+    private async Task DeleteRecordAsync(int recordId)
+    {
+        // 削除中のタップは無視
+        if (deletingRecordId is not null)
+        {
+            return;
+        }
+
+        deletingRecordId = recordId;
+        recordsError = null;
+
+        try
+        {
+            ApiResult result = await RecordApi.DeleteAsync(recordId);
+            if (!result.IsSuccess)
+            {
+                recordsError = result.GetErrorMessage("削除");
+                return;
+            }
+
+            // 部位マーク・トレーニング日数・記録一覧をすぐ反映
+            await Task.WhenAll(LoadCalendarAsync(), LoadRecordsAsync());
+        }
+        finally
+        {
+            deletingRecordId = null;
+        }
+    }
+
+    #endregion
+
+    #region 非公開メソッド
+
+    /// <summary>
+    /// 表示中の月のカレンダー情報を取得
+    /// </summary>
+    private async Task LoadCalendarAsync()
+    {
+        calendarError = null;
+        ApiResult<CalendarMonthResponse> result = await CalendarApi.GetMonthAsync(displayYear, displayMonth);
+
+        if (result.IsSuccess)
+        {
+            calendar = result.Value;
+        }
+        else
+        {
+            // 失敗しても日付の枠は出せるよう、空のカレンダーにしておく
+            calendar = new CalendarMonthResponse(displayYear, displayMonth, 0, []);
+            calendarError = result.GetErrorMessage("カレンダーの取得");
+        }
+    }
+
+    /// <summary>
+    /// 選んだ日の記録一覧を取得
+    /// </summary>
+    private async Task LoadRecordsAsync()
+    {
+        records = null;
+        recordsError = null;
+        ApiResult<List<RecordSummaryResponse>> result = await RecordApi.GetListAsync(selectedDate);
+
+        if (result.IsSuccess)
+        {
+            records = result.Value ?? [];
+        }
+        else
+        {
+            recordsError = result.GetErrorMessage("記録の取得");
+        }
+    }
+
+    /// <summary>
+    /// 指定した日付を選んだカレンダーのURLを作成
+    /// </summary>
+    /// <param name="date">日付</param>
+    /// <returns>URL（例：./?date=2026-12-28）</returns>
+    private static string GetCalendarUrl(DateOnly date)
+    {
+        return $"./?date={PageQuery.Format(date)}";
+    }
+
+    /// <summary>
+    /// 選んでいる日付を持った、種目選択のURLを作成
+    /// </summary>
+    /// <returns>URL（例：records/new?date=2026-12-28）</returns>
+    private string GetRecordNewUrl()
+    {
+        return $"records/new?date={PageQuery.Format(selectedDate)}";
+    }
+
+    #endregion
+}

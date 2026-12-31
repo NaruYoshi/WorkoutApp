@@ -1,0 +1,418 @@
+@page "/exercises/new"
+@page "/exercises/{Id:int}/edit"
+@inject ExerciseApiClient ExerciseApi
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>@Title - 筋ログ</PageTitle>
+
+@* 上部：戻る・タイトル *@
+<header class="page-header">
+    <div class="page-header-start">
+        <a class="back-link" href="@GetSelectUrl()">＜ 戻る</a>
+    </div>
+    <h1>@Title</h1>
+    <div class="page-header-end"></div>
+</header>
+
+@if (isLoading)
+{
+    <p class="loading-message">読み込み中…</p>
+}
+else if (loadError is not null)
+{
+    @* 種目が見つからない・APIにつながらない *@
+    <p class="error-message" role="alert">@loadError</p>
+    <a href="@GetSelectUrl()">種目選択に戻る</a>
+}
+else
+{
+    @* 保存を押したら、空欄のセットを埋めてから入力チェックし、通ったときだけ保存 *@
+    <div class="exercise-form">
+        <EditForm EditContext="editContext" OnSubmit="SubmitAsync">
+            <DataAnnotationsValidator />
+            <ServerValidator @ref="serverValidator" />
+
+            @* 区分：3つのボタンから選ぶ *@
+            <div class="mb-3">
+                <span class="form-label" id="category-label">区分</span>
+                <div class="segmented" role="group" aria-labelledby="category-label">
+                    @foreach (Category option in CategoryDisplay.All)
+                    {
+                        <button type="button"
+                                aria-pressed="@(option == form.Category ? "true" : "false")"
+                                @onclick="() => SelectCategory(option)">@CategoryDisplay.GetLabel(option)</button>
+                    }
+                </div>
+                <ValidationMessage For="() => form.Category" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="exercise-name">トレーニング名</label>
+                <InputText id="exercise-name" class="form-control" @bind-Value="form.Name" maxlength="@WorkoutLimits.NameMaxLength" />
+                <ValidationMessage For="() => form.Name" />
+            </div>
+
+            @* 部位：見出しの右に選んだ部位だけを出し、タップしたときだけホイールを開く *@
+            <div class="mb-3">
+                <div class="picker-field">
+                    <span class="form-label picker-field-label">部位</span>
+                    <WheelPicker TValue="BodyPart"
+                                 Items="BodyPartDisplay.All"
+                                 Value="form.BodyPart ?? BodyPart.Chest"
+                                 ValueChanged="SelectBodyPart"
+                                 ItemText="BodyPartDisplay.GetLabel"
+                                 AriaLabel="部位"
+                                 Collapsible="true" />
+                </div>
+                <ValidationMessage For="() => form.BodyPart" />
+            </div>
+
+            @* 初めて記録するときのセット（セット数ぶん、回数・重量を入れる） *@
+            <div class="mb-3">
+                <SetListInput Sets="form.DefaultSets"
+                              Category="form.Category"
+                              MemberName="@nameof(SaveExerciseRequest.DefaultSets)"
+                              GetMessages="GetMessages" />
+                <div class="form-hint">2回目からは、前回の記録のセットが引き継がれます</div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="exercise-url">URL（任意）</label>
+                <InputText id="exercise-url" type="url" inputmode="url" class="form-control" @bind-Value="form.Url"
+                           placeholder="https://" maxlength="@WorkoutLimits.UrlMaxLength" />
+                <ValidationMessage For="() => form.Url" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="exercise-memo">メモ（任意）</label>
+                <InputTextArea id="exercise-memo" class="form-control" rows="4" @bind-Value="form.Memo" maxlength="@WorkoutLimits.MemoMaxLength" />
+                <ValidationMessage For="() => form.Memo" />
+            </div>
+
+            @if (errorMessage is not null)
+            {
+                <p class="error-message" role="alert">@errorMessage</p>
+            }
+
+            <div class="form-actions">
+                @* 送信中はボタンを無効化し、二重登録を防止 *@
+                <button type="submit" class="btn btn-navy" disabled="@isBusy">保存</button>
+
+                @* 削除は編集のときだけ、画面の一番下に置く *@
+                @if (IsEditMode)
+                {
+                    <button type="button" class="btn btn-danger-outline" disabled="@isBusy" @onclick="DeleteAsync">この種目を削除</button>
+                }
+            </div>
+        </EditForm>
+    </div>
+}
+
+@code {
+    #region 定数
+
+    /// <summary>
+    /// 新規登録のときのセット数の初期値
+    /// </summary>
+    private const int InitialSetCount = 3;
+
+    #endregion
+
+    #region フィールド
+
+    /// <summary>
+    /// 入力内容（API に送る形のまま、フォームにつなげる）
+    /// </summary>
+    private SaveExerciseRequest form = new();
+
+    /// <summary>
+    /// フォームの状態（入力チェックの結果など）
+    /// </summary>
+    private EditContext editContext = new(new SaveExerciseRequest());
+
+    /// <summary>
+    /// APIの入力エラーをフォームに表示する部品
+    /// </summary>
+    private ServerValidator? serverValidator;
+
+    /// <summary>
+    /// 戻り先（種目選択）の日付（URLになければ null）
+    /// </summary>
+    private DateOnly? returnDate;
+
+    /// <summary>
+    /// 種目を読み込み中かどうか（編集のとき）
+    /// </summary>
+    private bool isLoading;
+
+    /// <summary>
+    /// 種目を読み込めなかったときのメッセージ
+    /// </summary>
+    private string? loadError;
+
+    /// <summary>
+    /// 保存・削除に失敗したときのメッセージ
+    /// </summary>
+    private string? errorMessage;
+
+    /// <summary>
+    /// 保存・削除の通信中かどうか（二重送信防止）
+    /// </summary>
+    private bool isBusy;
+
+    #endregion
+
+    #region パラメーター
+
+    /// <summary>
+    /// 編集する種目のID（新規登録のときは null）
+    /// </summary>
+    [Parameter]
+    public int? Id { get; set; }
+
+    /// <summary>
+    /// URLの ?category=（新規登録の区分の初期値）
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "category")]
+    public string? CategoryQueryValue { get; set; }
+
+    /// <summary>
+    /// URLの ?date=（戻り先の種目選択に渡す日付）
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "date")]
+    public string? DateQueryValue { get; set; }
+
+    #endregion
+
+    #region プロパティ
+
+    /// <summary>
+    /// 編集かどうか（false なら新規登録）
+    /// </summary>
+    private bool IsEditMode => Id is not null;
+
+    /// <summary>
+    /// 画面のタイトル
+    /// </summary>
+    private string Title => IsEditMode ? "種目を編集" : "種目を追加";
+
+    #endregion
+
+    #region ライフサイクル
+
+    /// <summary>
+    /// URLが変わるたびに、新規なら初期値を入れ、編集なら種目を読み込む
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        returnDate = PageQuery.ParseDate(DateQueryValue);
+        loadError = null;
+        errorMessage = null;
+
+        if (Id is not int id)
+        {
+            // 新規：区分は種目選択のタブ、部位は先頭（胸）、セット数は 3 を初期値にする
+            SetForm(new SaveExerciseRequest
+            {
+                Category = PageQuery.ParseCategory(CategoryQueryValue) ?? Category.Machine,
+                BodyPart = BodyPart.Chest,
+                DefaultSets = CreateEmptySets(InitialSetCount),
+            });
+            return;
+        }
+
+        // 編集：今の種目を読み込んでフォームに入れる
+        isLoading = true;
+        ApiResult<ExerciseResponse> result = await ExerciseApi.GetAsync(id);
+        isLoading = false;
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            loadError = result.GetErrorMessage("種目の取得");
+            return;
+        }
+
+        ExerciseResponse exercise = result.Value;
+        SetForm(new SaveExerciseRequest
+        {
+            Name = exercise.Name,
+            Category = exercise.Category,
+            BodyPart = exercise.BodyPart,
+            DefaultSets = SetListEditor.ToRequests(exercise.DefaultSets),
+            Url = exercise.Url,
+            Memo = exercise.Memo,
+        });
+    }
+
+    #endregion
+
+    #region イベント処理
+
+    /// <summary>
+    /// 区分のボタンを押したら選択を切り替え
+    /// </summary>
+    /// <param name="option">押した区分</param>
+    private void SelectCategory(Category option)
+    {
+        form.Category = option;
+
+        // 区分によって重量のチェックが変わるため、フォームに変更を知らせる
+        editContext.NotifyFieldChanged(editContext.Field(nameof(SaveExerciseRequest.Category)));
+    }
+
+    /// <summary>
+    /// 部位のホイールで選んだ値を反映
+    /// </summary>
+    /// <param name="bodyPart">選んだ部位</param>
+    private void SelectBodyPart(BodyPart bodyPart)
+    {
+        form.BodyPart = bodyPart;
+        editContext.NotifyFieldChanged(editContext.Field(nameof(SaveExerciseRequest.BodyPart)));
+    }
+
+    /// <summary>
+    /// 「保存」を押したときの処理
+    /// ※入力チェックの前に、最後に入力したセットより後ろの空欄を同じ回数・重量で埋める
+    ///   （途中の空欄は埋めず、入力チェックで「〇セット目が空欄です」と警告）
+    /// </summary>
+    private async Task SubmitAsync()
+    {
+        SetListEditor.FillTrailingEmptySets(form.DefaultSets);
+
+        // 入力チェックに通ったときだけ保存
+        if (editContext.Validate())
+        {
+            await SaveAsync();
+        }
+    }
+
+    /// <summary>
+    /// 種目を登録または更新し、種目選択へ戻る
+    /// </summary>
+    private async Task SaveAsync()
+    {
+        if (isBusy)
+        {
+            return;
+        }
+
+        isBusy = true;
+        errorMessage = null;
+
+        try
+        {
+            // 新規なら POST、編集なら PUT
+            ApiResult result = Id is int id
+                ? await ExerciseApi.UpdateAsync(id, form)
+                : await ExerciseApi.CreateAsync(form);
+
+            if (result.IsSuccess)
+            {
+                // 保存した種目の区分のタブで種目選択へ戻る
+                Navigation.NavigateTo(GetSelectUrl());
+                return;
+            }
+
+            // 入力エラーは項目ごとに入力欄の下へ表示
+            if (result.Status == ApiStatus.ValidationError)
+            {
+                serverValidator?.DisplayErrors(result.Errors);
+                errorMessage = "入力内容を確認してください";
+                return;
+            }
+
+            errorMessage = result.GetErrorMessage("保存");
+        }
+        finally
+        {
+            // 成功・失敗にかかわらず通信中を解除
+            isBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// 確認のあと種目を削除し、種目選択へ戻る
+    /// </summary>
+    private async Task DeleteAsync()
+    {
+        if (Id is not int id || isBusy)
+        {
+            return;
+        }
+
+        // ブラウザの確認ダイアログで、本当に削除するか確認
+        bool confirmed = await JS.InvokeAsync<bool>("confirm", $"「{form.Name}」を削除しますか？\n（これまでの記録は残ります）");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        isBusy = true;
+        errorMessage = null;
+
+        try
+        {
+            ApiResult result = await ExerciseApi.DeleteAsync(id);
+            if (result.IsSuccess)
+            {
+                Navigation.NavigateTo(GetSelectUrl());
+                return;
+            }
+
+            errorMessage = result.GetErrorMessage("削除");
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    #endregion
+
+    #region 非公開メソッド
+
+    /// <summary>
+    /// 回数・重量が空のセットを作成（新規登録の初期値）
+    /// </summary>
+    /// <param name="count">セット数</param>
+    /// <returns>SetNumber が 1 からの連番の、空のセット</returns>
+    private static List<SetRequest> CreateEmptySets(int count)
+    {
+        return Enumerable.Range(1, count).Select(n => new SetRequest { SetNumber = n }).ToList();
+    }
+
+    /// <summary>
+    /// 項目名（例：DefaultSets[0].Reps）に対するエラー文を取得（セットの入力欄の部品に渡す）
+    /// ※DTO の入力チェックと API のエラーは、どちらもフォームの同じ名前の項目に入っている
+    /// </summary>
+    /// <param name="memberName">項目名</param>
+    /// <returns>エラー文の一覧</returns>
+    private IEnumerable<string> GetMessages(string memberName)
+    {
+        return editContext.GetValidationMessages(editContext.Field(memberName));
+    }
+
+    /// <summary>
+    /// フォームの入力内容を差し替え（入力チェックの状態も作り直す）
+    /// </summary>
+    /// <param name="newForm">新しい入力内容</param>
+    private void SetForm(SaveExerciseRequest newForm)
+    {
+        form = newForm;
+        editContext = new EditContext(form);
+    }
+
+    /// <summary>
+    /// 戻り先（種目選択）のURLを作成（区分のタブと日付を引き継ぐ）
+    /// </summary>
+    /// <returns>URL（例：records/new?category=Free&amp;date=2026-12-28）</returns>
+    private string GetSelectUrl()
+    {
+        Category category = form.Category ?? PageQuery.ParseCategory(CategoryQueryValue) ?? Category.Machine;
+        string url = $"records/new?category={category}";
+        return returnDate is DateOnly date ? $"{url}&date={PageQuery.Format(date)}" : url;
+    }
+
+    #endregion
+}

@@ -1,0 +1,20 @@
+/* 記録する日付 */
+.target-date {
+    margin: 0.75rem 0 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+/* 種目の一覧はタブとの間を空ける */
+.exercise-list {
+    margin-top: 0.75rem;
+}
+
+/* 各行の右端の「編集」 */
+.edit-button {
+    flex-shrink: 0;
+    min-height: 2.25rem;
+    display: inline-flex;
+    align-items: center;
+}
