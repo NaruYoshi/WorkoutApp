@@ -1,113 +1,142 @@
 @hostAddress = http://localhost:5296
-@workoutSetsUrl = {{hostAddress}}/api/workoutsets
 
 ###############################################
-# 登録
+# 種目
 ###############################################
 
-### 記録を登録（201 Created）
-# @name createWorkoutSet
-POST {{workoutSetsUrl}}
+### 種目を登録（201 Created）
+# @name createExercise
+POST {{hostAddress}}/api/exercises
 Content-Type: application/json
 
 {
-  "exerciseName": "ベンチプレス",
-  "weight": 60,
-  "reps": 10,
-  "performedOn": "2026-11-25"
+  "name": "ベンチプレス",
+  "category": "Free",
+  "bodyPart": "Chest",
+  "defaultSets": [
+    { "setNumber": 1, "reps": 10, "weight": 60 },
+    { "setNumber": 2, "reps": 10, "weight": 60 },
+    { "setNumber": 3, "reps": 10, "weight": 60 }
+  ],
+  "url": "https://example.com/bench-press",
+  "memo": "肩甲骨を寄せる"
 }
 
-### 実施日を省略して登録（201 Created、実施日は今日になる）
-POST {{workoutSetsUrl}}
+### 自重の種目を登録（重量なしでも 201 Created）
+POST {{hostAddress}}/api/exercises
 Content-Type: application/json
 
 {
-  "exerciseName": "スクワット",
-  "weight": 80,
-  "reps": 5
+  "name": "懸垂",
+  "category": "Bodyweight",
+  "bodyPart": "Back",
+  "defaultSets": [
+    { "setNumber": 1, "reps": 8, "weight": null },
+    { "setNumber": 2, "reps": 8, "weight": null },
+    { "setNumber": 3, "reps": 8, "weight": null }
+  ]
 }
 
-###############################################
-# 取得
-###############################################
+### 区分の種目一覧を取得（200 OK）
+GET {{hostAddress}}/api/exercises?category=Free
 
-### 記録の一覧を取得（200 OK）
-GET {{workoutSetsUrl}}
+### 登録した種目を取得（200 OK）※先に「種目を登録」を送る
+GET {{hostAddress}}/api/exercises/{{createExercise.response.body.$.id}}
 
-### 登録した記録を取得（200 OK）※先に「記録を登録」を送る
-GET {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
-
-### 存在しない記録を取得（404 Not Found）
-GET {{workoutSetsUrl}}/99
-
-###############################################
-# 更新
-###############################################
-
-### 登録した記録を更新（200 OK）※先に「記録を登録」を送る
-PUT {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
+### 種目を更新（204 No Content）※先に「種目を登録」を送る
+PUT {{hostAddress}}/api/exercises/{{createExercise.response.body.$.id}}
 Content-Type: application/json
 
 {
-  "exerciseName": "ベンチプレス",
-  "weight": 70,
-  "reps": 8,
-  "performedOn": "2026-11-26"
+  "name": "ベンチプレス",
+  "category": "Free",
+  "bodyPart": "Chest",
+  "defaultSets": [
+    { "setNumber": 1, "reps": 8, "weight": 62.5 },
+    { "setNumber": 2, "reps": 8, "weight": 62.5 },
+    { "setNumber": 3, "reps": 8, "weight": 62.5 },
+    { "setNumber": 4, "reps": 8, "weight": 62.5 }
+  ]
 }
 
-### 存在しない記録を更新（404 Not Found）
-PUT {{workoutSetsUrl}}/99
+### フリーで重量が空のセットがある（400 Bad Request）
+POST {{hostAddress}}/api/exercises
 Content-Type: application/json
 
 {
-  "exerciseName": "ベンチプレス",
-  "weight": 70,
-  "reps": 8,
-  "performedOn": "2026-11-26"
+  "name": "ベンチプレス",
+  "category": "Free",
+  "bodyPart": "Chest",
+  "defaultSets": [
+    { "setNumber": 1, "reps": 10, "weight": null },
+    { "setNumber": 2, "reps": 10, "weight": null },
+    { "setNumber": 3, "reps": 10, "weight": null }
+  ]
 }
 
 ###############################################
-# 削除
+# 記録
 ###############################################
 
-### 登録した記録を削除（204 No Content）※先に「記録を登録」を送る
-DELETE {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
-
-### 存在しない記録を削除（404 Not Found）
-DELETE {{workoutSetsUrl}}/99
-
-###############################################
-# 入力チェック
-###############################################
-
-### 不正な値で登録 (400 Bad Request)
-POST {{workoutSetsUrl}}
+### 種目から記録を追加（201 Created、セットは前回の記録を引き継ぎ、初めてなら種目の初期値）※先に「種目を登録」を送る
+# @name createRecord
+POST {{hostAddress}}/api/records
 Content-Type: application/json
 
 {
-  "exerciseName": "",
-  "weight": -10,
-  "reps": 0
+  "date": "2026-12-28",
+  "exerciseId": {{createExercise.response.body.$.id}}
 }
 
-### 不正な値で更新 (400 Bad Request) ※先に「記録を登録」を送る
-PUT {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
+### その日の記録一覧を取得（200 OK）
+GET {{hostAddress}}/api/records?date=2026-12-28
+
+### 記録の詳細を取得（200 OK）※先に「記録を追加」を送る
+GET {{hostAddress}}/api/records/{{createRecord.response.body.$.id}}
+
+### 記録とセットをまとめて更新（204 No Content）※3セット → 2セット
+PUT {{hostAddress}}/api/records/{{createRecord.response.body.$.id}}
 Content-Type: application/json
 
 {
-  "exerciseName": "ベンチプレス",
-  "weight": 99999,
-  "reps": 10,
-  "performedOn": "2026-11-26"
+  "url": "https://example.com/bench-press",
+  "memo": "2セット目は補助あり",
+  "sets": [
+    { "setNumber": 1, "reps": 10, "weight": 60 },
+    { "setNumber": 2, "reps": 8, "weight": 62.5 }
+  ]
 }
 
-### 実施日を省略して更新（400 Bad Request）※先に「記録を登録」を送る
-PUT {{workoutSetsUrl}}/{{createWorkoutSet.response.body.$.id}}
+### SetNumber が飛んでいる（400 Bad Request）
+PUT {{hostAddress}}/api/records/{{createRecord.response.body.$.id}}
 Content-Type: application/json
 
 {
-  "exerciseName": "ベンチプレス",
-  "weight": 70,
-  "reps": 8
+  "sets": [
+    { "setNumber": 1, "reps": 10, "weight": 60 },
+    { "setNumber": 3, "reps": 8, "weight": 60 }
+  ]
 }
 
+### 記録を削除（204 No Content）※先に「記録を追加」を送る
+DELETE {{hostAddress}}/api/records/{{createRecord.response.body.$.id}}
+
+###############################################
+# カレンダー
+###############################################
+
+### 月のトレーニング日数と日ごとの部位（200 OK）
+GET {{hostAddress}}/api/calendar?year=2026&month=12
+
+### 月が範囲外（400 Bad Request）
+GET {{hostAddress}}/api/calendar?year=2026&month=13
+
+###############################################
+# 種目の削除（論理削除。記録は残る）
+###############################################
+
+### 種目を削除（204 No Content）※先に「種目を登録」を送る
+DELETE {{hostAddress}}/api/exercises/{{createExercise.response.body.$.id}}
+
+### 削除した種目を取得（404 Not Found）
+GET {{hostAddress}}/api/exercises/{{createExercise.response.body.$.id}}

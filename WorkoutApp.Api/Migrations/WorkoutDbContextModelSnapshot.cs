@@ -17,28 +17,161 @@ namespace WorkoutApp.Api.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
-            modelBuilder.Entity("WorkoutApp.Api.Models.WorkoutSet", b =>
+            modelBuilder.Entity("WorkoutApp.Api.Entities.Exercise", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("ExerciseName")
+                    b.Property<string>("BodyPart")
                         .IsRequired()
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
-                    b.Property<DateOnly>("PerformedOn")
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Memo")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Exercises");
+                });
+
+            modelBuilder.Entity("WorkoutApp.Api.Entities.ExerciseDefaultSet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Reps")
                         .HasColumnType("INTEGER");
 
-                    b.Property<double>("Weight")
+                    b.Property<int>("SetNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("Weight")
                         .HasColumnType("REAL");
 
                     b.HasKey("Id");
 
-                    b.ToTable("WorkoutSets");
+                    b.HasIndex("ExerciseId", "SetNumber")
+                        .IsUnique();
+
+                    b.ToTable("ExerciseDefaultSets");
+                });
+
+            modelBuilder.Entity("WorkoutApp.Api.Entities.WorkoutRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Memo")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("ExerciseId");
+
+                    b.ToTable("WorkoutRecords");
+                });
+
+            modelBuilder.Entity("WorkoutApp.Api.Entities.WorkoutRecordSet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Reps")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SetNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("Weight")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("WorkoutRecordId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkoutRecordId", "SetNumber")
+                        .IsUnique();
+
+                    b.ToTable("WorkoutRecordSets");
+                });
+
+            modelBuilder.Entity("WorkoutApp.Api.Entities.ExerciseDefaultSet", b =>
+                {
+                    b.HasOne("WorkoutApp.Api.Entities.Exercise", null)
+                        .WithMany("DefaultSets")
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WorkoutApp.Api.Entities.WorkoutRecord", b =>
+                {
+                    b.HasOne("WorkoutApp.Api.Entities.Exercise", "Exercise")
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
+                });
+
+            modelBuilder.Entity("WorkoutApp.Api.Entities.WorkoutRecordSet", b =>
+                {
+                    b.HasOne("WorkoutApp.Api.Entities.WorkoutRecord", null)
+                        .WithMany("Sets")
+                        .HasForeignKey("WorkoutRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WorkoutApp.Api.Entities.Exercise", b =>
+                {
+                    b.Navigation("DefaultSets");
+                });
+
+            modelBuilder.Entity("WorkoutApp.Api.Entities.WorkoutRecord", b =>
+                {
+                    b.Navigation("Sets");
                 });
 #pragma warning restore 612, 618
         }
