@@ -2,24 +2,30 @@
 
 [![CI](https://github.com/NaruYoshi/WorkoutApp/actions/workflows/ci.yaml/badge.svg)](https://github.com/NaruYoshi/WorkoutApp/actions/workflows/ci.yaml)
 
-筋トレの記録（種目・重量・回数・実施日）を管理する Web アプリです。
-自分がジムで使うためのアプリとして、ASP.NET Core の Web API と Blazor WebAssembly の画面で開発しています。
+筋トレの記録をカレンダーで管理する Web アプリです。
+自分がジムで使うためのアプリとして、ASP.NET Core の Web API と Blazor WebAssembly（PWA）の画面で開発しています。
 
-> 現在は自分の PC 上で動かす段階です。画面からの編集・削除、ログイン機能、Azure へのデプロイを今後追加する予定です。
+- カレンダーの日付に、その日に鍛えた部位がマーク（色＋文字）で表示される
+- 種目を登録しておけば、タップ1回でその日の記録が追加される（セット数・重量・回数は前回の記録を引き継ぎ、初めての種目なら種目の初期値）
+- 記録ごとにセット数・回数・重量・メモを編集できる
+
+> 現在は自分の PC 上で動かす段階です。ログイン機能、Azure へのデプロイを今後追加する予定です。
 
 ## 構成
 
-```
-WorkoutApp.Web（Blazor WebAssembly / PWA）  … ブラウザで動く画面
+```text
+WorkoutApp.Web（Blazor WebAssembly / PWA）  … ブラウザで動く画面（スマホ縦画面向け）
    ↓ HTTP（JSON）
-WorkoutApp.Api（ASP.NET Core Web API）       … 記録の登録・取得・更新・削除
+WorkoutApp.Api（ASP.NET Core Web API）       … 業務ルールと DB の読み書き
    ↓ EF Core
 SQLite（workout.db）
 
-WorkoutApp.Tests（xUnit）                    … サービスと API のテスト
+WorkoutApp.Shared（クラスライブラリ）       … 画面と API が共通で使う enum・DTO・入力チェック・表示ルール
+WorkoutApp.Tests（xUnit）                    … サービス・API・表示ルールのテスト
 ```
 
 画面と API は別々のアプリで、HTTP と JSON だけでつながっています。
+DTO と入力チェックは WorkoutApp.Shared にまとめ、画面と API で同じルールが動くようにしています。
 
 ## 主な機能
 
@@ -27,25 +33,36 @@ WorkoutApp.Tests（xUnit）                    … サービスと API のテス
 
 | 画面 | URL | 内容 |
 |---|---|---|
-| 記録の一覧 | `/workoutsets` | 記録を実施日の新しい順に表で表示 |
-| 記録の追加 | `/workoutsets/new` | 種目・重量・回数・実施日を入力して登録（入力チェックあり） |
+| ① カレンダー | `/`、`/?date=2026-12-28` | 月のトレーニング日数、日ごとの部位マーク、選んだ日の記録一覧。「今日」で今月に戻る。記録を左にスワイプすると削除 |
+| ② 種目選択 | `/records/new?date=…&category=…` | 区分（マシン／フリー／自重）のタブ。種目をタップすると記録を追加 |
+| ③ 種目登録・編集 | `/exercises/new`、`/exercises/{id}/edit` | 区分・名前・部位・セット数・セットごとの回数と重量・URL・メモ。部位とセット数は、項目名の右をタップして開くホイールで選ぶ |
+| ④ 記録詳細 | `/records/{id}` | セット数とセットごとの回数・重量、メモ、URL を編集。「戻る」は保存せずに戻る |
+
+部位マークは、体の場所で色の系統を分け、四角の中に部位の文字（胸・肩・背・二・三・脚・腹）を入れています。
+色の見え方が違う人にも、文字で部位が伝わるようにするためです。
 
 ### API
 
 | 機能 | メソッド | URL |
 |---|---|---|
-| 記録の一覧取得 | GET | `/api/workoutsets` |
-| 記録の取得 | GET | `/api/workoutsets/{id}` |
-| 記録の登録 | POST | `/api/workoutsets` |
-| 記録の更新 | PUT | `/api/workoutsets/{id}` |
-| 記録の削除 | DELETE | `/api/workoutsets/{id}` |
+| 種目の一覧（区分で絞り込み） | GET | `/api/exercises?category=Free` |
+| 種目の取得 | GET | `/api/exercises/{id}` |
+| 種目の登録 | POST | `/api/exercises` |
+| 種目の更新 | PUT | `/api/exercises/{id}` |
+| 種目の削除（論理削除） | DELETE | `/api/exercises/{id}` |
+| その日の記録一覧 | GET | `/api/records?date=2026-12-28` |
+| 記録の取得（セット付き） | GET | `/api/records/{id}` |
+| 種目から記録を追加 | POST | `/api/records` |
+| 記録とセットをまとめて更新 | PUT | `/api/records/{id}` |
+| 記録の削除 | DELETE | `/api/records/{id}` |
+| 月のトレーニング日数と日ごとの部位 | GET | `/api/calendar?year=2026&month=12` |
 
 リクエストの例は [WorkoutApp.Api.http](WorkoutApp.Api/WorkoutApp.Api.http) にまとめています。
 
 ## 使用技術
 
 - C# / .NET 10
-- ASP.NET Core Web API（コントローラー方式）
+- ASP.NET Core Web API（コントローラー方式、ProblemDetails）
 - Blazor WebAssembly（PWA）
 - Entity Framework Core 10 / SQLite
 - xUnit / WebApplicationFactory
@@ -55,48 +72,56 @@ WorkoutApp.Tests（xUnit）                    … サービスと API のテス
 
 ### 役割ごとにクラスを分け、DI でつなぐ
 
-```
-WorkoutSetsController（HTTPの受け付けとステータスコードの返却）
+```text
+Controllers（HTTPの受け付けとステータスコードの返却）
    ↓
-IWorkoutSetService（記録管理の機能を定義したインターフェース）
-   ↑
-DbWorkoutSetService（EF Core を使ったDBへの保存・検索）
+Services（業務ルール：記録追加時のセット作成、論理削除、カレンダーの集計）
+   ↓
+Data（EF Core の DbContext）
 ```
 
-コントローラーはインターフェースだけに依存しているため、保存先を変えるときも `Program.cs` の登録を1行変えるだけで済みます。
-実際に、メモリ上のリストで管理していた実装から DB を使う実装へ、コントローラーを変更せずに切り替えました。
+コントローラーはインターフェース（`IExerciseService` など）だけに依存し、業務ルールはサービスに集めています。
 
-### 受け取る型と返す型を分ける（DTO）
+### 記録は種目をたどる（種目名・部位をコピーしない）
 
-登録・更新では、ID を含まない専用の型（`CreateWorkoutSetRequest` / `UpdateWorkoutSetRequest`）で受け取ります。
-ID はサーバー側で採番するため、利用者が任意の ID を指定できないようにしています。
+記録（WorkoutRecord）は `ExerciseId` だけを持ち、種目名・区分・部位は種目（Exercise）の値を使います。
+「同じ種目なのに記録ごとに部位が違う」状態ができず、種目名の打ち間違いを直すと過去の記録の表示も直ります。
 
-### 入力チェックを画面と API の両方で行う
+### 種目は論理削除、削除済みの除外は Where で明示
 
-- 画面では、入力欄ごとにエラーメッセージを表示し、不正な値は送信しない
-- API でも DTO に属性（`[Required]`、`[Range]` など）をつけ、不正な値には 400 と項目ごとのエラーメッセージを返す
+種目は過去の記録からたどられるため、削除しても行は残し、`IsDeleted` の印だけを付けます。
+EF Core の `HasQueryFilter` を使うと、記録から種目をたどるときにも削除済みの種目が隠れ、過去の記録まで消えて見えるため使っていません。
+種目の一覧では `Where(e => !e.IsDeleted)` で除き、記録の一覧・カレンダーでは除かないよう、場所ごとに選んでいます。
 
-画面のチェックは使いやすさのため、API のチェックはデータを守るためです。画面を通さずに API を直接呼ばれても、不正なデータは保存されません。
+### セットは別テーブル、更新はまとめて送る
 
-### REST の決まりごとに沿ったレスポンス
+セット数は 1〜10 で変わるため、記録のセット（WorkoutRecordSet）も種目の初期値のセット（ExerciseDefaultSet）も別テーブルにしています。
+記録を追加するときは、その種目で最後に登録した記録のセットを引き継ぎ、初めての種目なら種目の初期値を使います。
+記録詳細の画面では編集用のコピーを持ち、「保存」のときだけ全セットを PUT で送ります。
+API は `SetNumber` で突き合わせて更新・追加・削除を行い、1 回の `SaveChangesAsync`（1 トランザクション）で保存します。
+これで「保存せずに戻ると変更が消える」動きが、何もしないだけで実現できます。
 
-- 登録時は 201 Created と、登録したデータの取得先 URL（Location ヘッダー）を返す
-- 削除時は返すデータがないため 204 No Content を返す
-- PUT は「記録を丸ごと置き換える」操作のため、実施日も必須にしている
-  （省略時に今日の日付で上書きされてしまう問題に気づき、仕様を見直しました）
+### 入力チェックを画面と API で共通にする
 
-### 非同期処理
+DTO（`SaveExerciseRequest` など）に属性（`[Required]`、`[Range]` など）と `IValidatableObject` を付け、WorkoutApp.Shared に置いています。
+画面のフォームも API も同じ DTO を使うため、同じルールでチェックされます。
+画面のチェックは使いやすさのため、API のチェックはデータを守るためです。
 
-DB アクセスはすべて `async/await` で実装し、DB の応答を待つ間にスレッドがほかのリクエストを処理できるようにしています。
+### enum と日付の扱い
 
-### 画面から API を呼ぶための CORS 設定
+- 区分・部位の enum は、DB にも JSON にも数字ではなく文字列（`"Chest"` など）で保存する
+  （DB や JSON を見て意味がわかり、enum の順番を変えてもデータが壊れない）
+- 日付は `DateOnly`。「今日」は画面（ブラウザの現地時刻）で決め、API では「今日」を使わない
+  （Azure のサーバーは UTC のため、サーバーで今日を決めると日付がずれる）
 
-画面（`http://localhost:5187`）と API（`http://localhost:5296`）はポートが違うため、ブラウザからは別のオリジンとして扱われます。
-API 側で画面のオリジンだけを許可する CORS ポリシーを設定しています。
+### 表示ルールを画面の外に出してテストする
+
+「1日の枠にマークは 4 つまで、5 つ以上は 3 つと『+残りの数』」のような表示ルールは、WorkoutApp.Shared の `CalendarDisplay` に置き、xUnit でテストしています。
 
 ### エラー時の表示とログを分ける
 
-API に接続できないときなどは、画面には利用者向けの短いメッセージだけを表示し、詳しい内容はログ（ブラウザの開発者ツール）に出力しています。
+画面には利用者向けの短いメッセージだけを表示し、詳しい内容はログ（ブラウザの開発者ツール）に出力しています。
+API の想定外のエラーは、詳細を返さずに 500 と ProblemDetails を返します。
 
 ## テスト
 
@@ -106,10 +131,11 @@ dotnet test
 
 | 種類 | 内容 |
 |---|---|
-| サービスのテスト | メモリ上の SQLite を使い、登録・取得・更新・削除の動作を確認 |
+| サービスのテスト | メモリ上の SQLite を使い、記録追加時のセット作成・セットの増減・論理削除・カレンダーの集計などを確認 |
 | API のテスト | `WebApplicationFactory` でアプリを起動し、HTTP リクエストを送ってステータスコードや入力チェックを確認 |
+| 表示ルール・DTO のテスト | 部位マークの表示ルール、月の日付の並び、DTO の入力チェック |
 
-どちらのテストもメモリ上の DB を使うため、開発用の DB ファイルには影響しません。
+どのテストもメモリ上の DB を使うため、開発用の DB ファイルには影響しません。
 `main` ブランチへの push とプルリクエストのたびに、GitHub Actions でビルドとテストを自動実行しています。
 
 ## 動かし方
@@ -140,14 +166,16 @@ cd WorkoutApp.Web
 dotnet run
 ```
 
-ブラウザで `http://localhost:5187` を開き、メニューの「トレーニング記録」から使えます。
-API だけを試す場合は、`WorkoutApp.Api.http` から各リクエストを送れます（VS Code の場合は拡張機能「REST Client」が必要です）。
+ブラウザで `http://localhost:5187` を開くと、カレンダーが表示されます。
+まず「記録」→「追加」で種目を登録し、種目をタップすると記録が追加されます。
+
+API の URL は `WorkoutApp.Web/wwwroot/appsettings.json` の `ApiBaseUrl`、画面からの呼び出しを許可するオリジンは `WorkoutApp.Api/appsettings.json` の `Cors:AllowedOrigins` で設定します。
 
 ## 今後の予定
 
 - [x] GitHub Actions による自動テスト（CI）
-- [x] Blazor による画面（一覧・登録）
-- [ ] 画面からの編集・削除
+- [x] Blazor による画面
+- [x] カレンダー表示、種目の登録、記録の追加・編集・削除
 - [ ] ログイン機能とユーザーごとのデータ分離
 - [ ] Azure へのデプロイ
-- [ ] 種目の選択、前回の記録の表示、自己ベストやグラフの表示
+- [ ] 前回の記録の表示、自己ベストやグラフの表示
