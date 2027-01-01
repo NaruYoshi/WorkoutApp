@@ -16,13 +16,13 @@ public class ExerciseService(WorkoutDbContext db) : IExerciseService
     #region 公開メソッド
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ExerciseResponse>> GetListAsync(Category? category)
+    public async Task<IReadOnlyList<ExerciseResponse>> GetListAsync(string userId, Category? category)
     {
-        // 削除済みを除いた種目（初期値のセットも一緒に読み込む）
+        // ログイン中のユーザーの、削除済みを除いた種目（初期値のセットも一緒に読み込む）
         IQueryable<Exercise> query = db.Exercises
             .AsNoTracking()
             .Include(e => e.DefaultSets)
-            .Where(e => !e.IsDeleted);
+            .Where(e => e.UserId == userId && !e.IsDeleted);
 
         // 区分の指定があれば絞り込み
         if (category is not null)
@@ -36,18 +36,18 @@ public class ExerciseService(WorkoutDbContext db) : IExerciseService
     }
 
     /// <inheritdoc />
-    public async Task<ExerciseResponse?> GetByIdAsync(int id)
+    public async Task<ExerciseResponse?> GetByIdAsync(string userId, int id)
     {
         // IDが一致する、削除されていない種目を検索
-        Exercise? exercise = await FindActiveAsync(id);
+        Exercise? exercise = await FindActiveAsync(userId, id);
         return exercise is null ? null : ToResponse(exercise);
     }
 
     /// <inheritdoc />
-    public async Task<ExerciseResponse> CreateAsync(SaveExerciseRequest request)
+    public async Task<ExerciseResponse> CreateAsync(string userId, SaveExerciseRequest request)
     {
-        // 入力内容を種目に詰めて追加
-        var exercise = new Exercise();
+        // 入力内容を種目に詰めて追加（持ち主はログイン中のユーザー）
+        var exercise = new Exercise { UserId = userId };
         Apply(exercise, request);
         db.Exercises.Add(exercise);
 
@@ -58,10 +58,10 @@ public class ExerciseService(WorkoutDbContext db) : IExerciseService
     }
 
     /// <inheritdoc />
-    public async Task<bool> UpdateAsync(int id, SaveExerciseRequest request)
+    public async Task<bool> UpdateAsync(string userId, int id, SaveExerciseRequest request)
     {
         // 更新対象を取得（ない・削除済みなら終了）
-        Exercise? exercise = await FindActiveAsync(id);
+        Exercise? exercise = await FindActiveAsync(userId, id);
         if (exercise is null)
         {
             return false;
@@ -76,11 +76,11 @@ public class ExerciseService(WorkoutDbContext db) : IExerciseService
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<bool> DeleteAsync(string userId, int id)
     {
         // 行は消さず、削除済みの印だけ付ける（過去の記録からたどれるようにするため）
         int updatedCount = await db.Exercises
-            .Where(e => e.Id == id && !e.IsDeleted)
+            .Where(e => e.Id == id && e.UserId == userId && !e.IsDeleted)
             .ExecuteUpdateAsync(setters => setters.SetProperty(e => e.IsDeleted, true));
 
         // 1件以上更新できた場合は成功
@@ -92,15 +92,16 @@ public class ExerciseService(WorkoutDbContext db) : IExerciseService
     #region 非公開メソッド
 
     /// <summary>
-    /// 削除されていない種目を、初期値のセットと一緒にIDで検索
+    /// ログイン中のユーザーの削除されていない種目を、初期値のセットと一緒にIDで検索
     /// </summary>
+    /// <param name="userId">ログイン中のユーザーID</param>
     /// <param name="id">種目ID</param>
     /// <returns>種目（ない・削除済みなら null）</returns>
-    private Task<Exercise?> FindActiveAsync(int id)
+    private Task<Exercise?> FindActiveAsync(string userId, int id)
     {
         return db.Exercises
             .Include(e => e.DefaultSets)
-            .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted);
+            .FirstOrDefaultAsync(e => e.Id == id && e.UserId == userId && !e.IsDeleted);
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using WorkoutApp.Api.Identity;
 using WorkoutApp.Api.Services;
 using WorkoutApp.Shared.Dtos;
 
@@ -26,7 +27,7 @@ public class RecordsController(IRecordService service) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<RecordSummaryResponse>>> GetList(
         [FromQuery, Required(ErrorMessage = "日付を指定してください")] DateOnly? date)
     {
-        return Ok(await service.GetListByDateAsync(date!.Value));
+        return Ok(await service.GetListByDateAsync(User.GetUserId(), date!.Value));
     }
 
     /// <summary>
@@ -38,7 +39,7 @@ public class RecordsController(IRecordService service) : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<RecordDetailResponse>> GetById(int id)
     {
-        RecordDetailResponse? record = await service.GetByIdAsync(id);
+        RecordDetailResponse? record = await service.GetByIdAsync(User.GetUserId(), id);
         return record is null ? NotFound() : Ok(record);
     }
 
@@ -55,7 +56,7 @@ public class RecordsController(IRecordService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<RecordDetailResponse>> Create(CreateRecordRequest request)
     {
-        RecordDetailResponse? created = await service.CreateAsync(request);
+        RecordDetailResponse? created = await service.CreateAsync(User.GetUserId(), request);
 
         // 種目がない・削除済みの場合は、入力エラーと同じ形（項目ごとのエラー文）で 400 を返す
         if (created is null)
@@ -81,7 +82,7 @@ public class RecordsController(IRecordService service) : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, UpdateRecordRequest request)
     {
-        UpdateRecordResult result = await service.UpdateAsync(id, request);
+        UpdateRecordResult result = await service.UpdateAsync(User.GetUserId(), id, request);
 
         switch (result)
         {
@@ -111,7 +112,7 @@ public class RecordsController(IRecordService service) : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        bool deleted = await service.DeleteAsync(id);
+        bool deleted = await service.DeleteAsync(User.GetUserId(), id);
         return deleted ? NoContent() : NotFound();
     }
 

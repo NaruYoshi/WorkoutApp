@@ -1,0 +1,22 @@
+@inject NavigationManager Navigation
+
+@* 未ログインのとき、ログイン画面へ移す部品（ログイン後に元の画面へ戻れるよう returnUrl を付ける） *@
+
+@code {
+    #region ライフサイクル
+
+    /// <summary>
+    /// 表示されたらログイン画面へ移動
+    /// </summary>
+    protected override void OnInitialized()
+    {
+        // 今の画面（例：records/3）を returnUrl として渡す
+        string returnUrl = Navigation.ToBaseRelativePath(Navigation.Uri);
+        string loginUrl = string.IsNullOrEmpty(returnUrl) ? "login" : $"login?returnUrl={Uri.EscapeDataString(returnUrl)}";
+
+        // 戻るボタンで未ログインの画面に戻らないよう、履歴を置き換える
+        Navigation.NavigateTo(loginUrl, replace: true);
+    }
+
+    #endregion
+}

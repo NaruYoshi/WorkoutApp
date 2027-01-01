@@ -107,6 +107,11 @@ public abstract class ApiClientBase(HttpClient http, ILogger logger)
                     Errors = await ReadValidationErrorsAsync(response),
                 };
 
+            case HttpStatusCode.Unauthorized:
+                // ログインが切れて取り直せなかった場合（画面はログイン画面へ移る）
+                logger.LogWarning("{Operation}でログインが必要（401）", operation);
+                return new ApiResult { Status = ApiStatus.Failed };
+
             default:
                 logger.LogError("{Operation}に失敗（ステータスコード：{StatusCode}）", operation, (int)response.StatusCode);
                 return new ApiResult { Status = ApiStatus.Failed };

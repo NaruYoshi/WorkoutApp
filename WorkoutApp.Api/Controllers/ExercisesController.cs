@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using WorkoutApp.Api.Identity;
 using WorkoutApp.Api.Services;
 using WorkoutApp.Shared.Dtos;
 using WorkoutApp.Shared.Enums;
@@ -25,7 +26,7 @@ public class ExercisesController(IExerciseService service) : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ExerciseResponse>>> GetList([FromQuery] Category? category)
     {
-        return Ok(await service.GetListAsync(category));
+        return Ok(await service.GetListAsync(User.GetUserId(), category));
     }
 
     /// <summary>
@@ -37,7 +38,7 @@ public class ExercisesController(IExerciseService service) : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ExerciseResponse>> GetById(int id)
     {
-        ExerciseResponse? exercise = await service.GetByIdAsync(id);
+        ExerciseResponse? exercise = await service.GetByIdAsync(User.GetUserId(), id);
         return exercise is null ? NotFound() : Ok(exercise);
     }
 
@@ -54,7 +55,7 @@ public class ExercisesController(IExerciseService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ExerciseResponse>> Create(SaveExerciseRequest request)
     {
-        ExerciseResponse created = await service.CreateAsync(request);
+        ExerciseResponse created = await service.CreateAsync(User.GetUserId(), request);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
@@ -72,7 +73,7 @@ public class ExercisesController(IExerciseService service) : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, SaveExerciseRequest request)
     {
-        bool updated = await service.UpdateAsync(id, request);
+        bool updated = await service.UpdateAsync(User.GetUserId(), id, request);
         return updated ? NoContent() : NotFound();
     }
 
@@ -89,7 +90,7 @@ public class ExercisesController(IExerciseService service) : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        bool deleted = await service.DeleteAsync(id);
+        bool deleted = await service.DeleteAsync(User.GetUserId(), id);
         return deleted ? NoContent() : NotFound();
     }
 

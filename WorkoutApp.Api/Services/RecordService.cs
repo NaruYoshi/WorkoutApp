@@ -15,12 +15,12 @@ public class RecordService(WorkoutDbContext db) : IRecordService
     #region 公開メソッド
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<RecordSummaryResponse>> GetListByDateAsync(DateOnly date)
+    public async Task<IReadOnlyList<RecordSummaryResponse>> GetListByDateAsync(string userId, DateOnly date)
     {
-        // その日の記録を登録順（ID順）で取得
+        // ログイン中のユーザーの、その日の記録を登録順（ID順）で取得
         // ※種目名・区分・部位は種目からたどる（削除済みの種目でも除外しない）
         return await db.WorkoutRecords
-            .Where(r => r.Date == date)
+            .Where(r => r.Date == date && r.Exercise.UserId == userId)
             .OrderBy(r => r.Id)
             .Select(r => new RecordSummaryResponse(
                 r.Id,
@@ -32,25 +32,25 @@ public class RecordService(WorkoutDbContext db) : IRecordService
     }
 
     /// <inheritdoc />
-    public async Task<RecordDetailResponse?> GetByIdAsync(int id)
+    public async Task<RecordDetailResponse?> GetByIdAsync(string userId, int id)
     {
         // 記録を種目・セットと一緒に取得
         WorkoutRecord? record = await db.WorkoutRecords
             .AsNoTracking()
             .Include(r => r.Exercise)
             .Include(r => r.Sets)
-            .FirstOrDefaultAsync(r => r.Id == id);
+            .FirstOrDefaultAsync(r => r.Id == id && r.Exercise.UserId == userId);
 
         return record is null ? null : ToDetailResponse(record);
     }
 
     /// <inheritdoc />
-    public async Task<RecordDetailResponse?> CreateAsync(CreateRecordRequest request)
+    public async Task<RecordDetailResponse?> CreateAsync(string userId, CreateRecordRequest request)
     {
-        // 種目を初期値のセットと一緒に取得（ない・削除済みなら追加しない）
+        // ログイン中のユーザーの種目を初期値のセットと一緒に取得（ない・削除済みなら追加しない）
         Exercise? exercise = await db.Exercises
             .Include(e => e.DefaultSets)
-            .FirstOrDefaultAsync(e => e.Id == request.ExerciseId && !e.IsDeleted);
+            .FirstOrDefaultAsync(e => e.Id == request.ExerciseId && e.UserId == userId && !e.IsDeleted);
         if (exercise is null)
         {
             return null;
@@ -85,13 +85,13 @@ public class RecordService(WorkoutDbContext db) : IRecordService
     }
 
     /// <inheritdoc />
-    public async Task<UpdateRecordResult> UpdateAsync(int id, UpdateRecordRequest request)
+    public async Task<UpdateRecordResult> UpdateAsync(string userId, int id, UpdateRecordRequest request)
     {
         // 記録をセット・種目と一緒に取得（なければ終了）
         WorkoutRecord? record = await db.WorkoutRecords
             .Include(r => r.Exercise)
             .Include(r => r.Sets)
-            .FirstOrDefaultAsync(r => r.Id == id);
+            .FirstOrDefaultAsync(r => r.Id == id && r.Exercise.UserId == userId);
         if (record is null)
         {
             return UpdateRecordResult.NotFound;
@@ -118,11 +118,11 @@ public class RecordService(WorkoutDbContext db) : IRecordService
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<bool> DeleteAsync(string userId, int id)
     {
         // 記録の行を削除（セットは Cascade で一緒に消える）
         int deletedCount = await db.WorkoutRecords
-            .Where(r => r.Id == id)
+            .Where(r => r.Id == id && r.Exercise.UserId == userId)
             .ExecuteDeleteAsync();
 
         // 1件以上削除できた場合は成功

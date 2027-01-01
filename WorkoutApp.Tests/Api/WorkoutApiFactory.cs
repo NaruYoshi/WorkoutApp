@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using WorkoutApp.Api.Data;
 
 namespace WorkoutApp.Tests.Api;
@@ -41,24 +40,32 @@ public class WorkoutApiFactory : WebApplicationFactory<Program>
             // メモリ上のSQLite DBを使うように登録し直し
             _connection.Open();
             services.AddDbContext<WorkoutDbContext>(options => options.UseSqlite(_connection));
+
+            // アプリ起動時の処理（持ち主のいない種目の引き継ぎ）より前に、テーブルを作成
+            CreateTables();
         });
     }
 
+    #endregion
+
+    #region 非公開メソッド
+
     /// <summary>
-    /// アプリ起動後にテーブルを作成
+    /// メモリ上のDBにテーブルを作成
     /// </summary>
-    /// <param name="builder">ホストの組み立て設定</param>
-    /// <returns>起動したホスト</returns>
-    protected override IHost CreateHost(IHostBuilder builder)
+    private void CreateTables()
     {
-        IHost host = base.CreateHost(builder);
+        var options = new DbContextOptionsBuilder<WorkoutDbContext>()
+            .UseSqlite(_connection)
+            .Options;
 
-        // メモリ上のDBにテーブルを作成
-        using IServiceScope scope = host.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<WorkoutDbContext>().Database.EnsureCreated();
-
-        return host;
+        using var db = new WorkoutDbContext(options);
+        db.Database.EnsureCreated();
     }
+
+    #endregion
+
+    #region 後片付け
 
     /// <summary>
     /// 後片付け（接続を閉じてDBを破棄）

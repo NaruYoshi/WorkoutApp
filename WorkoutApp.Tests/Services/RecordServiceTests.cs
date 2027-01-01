@@ -36,7 +36,7 @@ public class RecordServiceTests : SqliteServiceTestBase
 
         // Assert（検証）
         using WorkoutDbContext db = CreateDbContext();
-        RecordDetailResponse? saved = await new RecordService(db).GetByIdAsync(created.Id);
+        RecordDetailResponse? saved = await new RecordService(db).GetByIdAsync(UserA, created.Id);
         Assert.NotNull(saved);
         Assert.Equal([1, 2, 3, 4], saved.Sets.Select(s => s.SetNumber));
         Assert.All(saved.Sets, s =>
@@ -60,7 +60,7 @@ public class RecordServiceTests : SqliteServiceTestBase
         RecordDetailResponse first = await CreateRecordAsync(Day, exercise.Id);
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new RecordService(db).UpdateAsync(first.Id, new UpdateRecordRequest
+            await new RecordService(db).UpdateAsync(UserA, first.Id, new UpdateRecordRequest
             {
                 Sets =
                 [
@@ -95,7 +95,7 @@ public class RecordServiceTests : SqliteServiceTestBase
 
         // Assert（検証）
         using WorkoutDbContext db = CreateDbContext();
-        IReadOnlyList<RecordSummaryResponse> list = await new RecordService(db).GetListByDateAsync(Day);
+        IReadOnlyList<RecordSummaryResponse> list = await new RecordService(db).GetListByDateAsync(UserA, Day);
         Assert.Equal(2, list.Count);
     }
 
@@ -107,7 +107,7 @@ public class RecordServiceTests : SqliteServiceTestBase
     {
         // Act（実行）
         using WorkoutDbContext db = CreateDbContext();
-        RecordDetailResponse? created = await new RecordService(db).CreateAsync(
+        RecordDetailResponse? created = await new RecordService(db).CreateAsync(UserA,
             new CreateRecordRequest { Date = Day, ExerciseId = 99 });
 
         // Assert（検証）
@@ -132,7 +132,7 @@ public class RecordServiceTests : SqliteServiceTestBase
         UpdateRecordResult result;
         using (WorkoutDbContext db = CreateDbContext())
         {
-            result = await new RecordService(db).UpdateAsync(record.Id, new UpdateRecordRequest
+            result = await new RecordService(db).UpdateAsync(UserA, record.Id, new UpdateRecordRequest
             {
                 Sets =
                 [
@@ -145,7 +145,7 @@ public class RecordServiceTests : SqliteServiceTestBase
         // Assert（検証）
         Assert.Equal(UpdateRecordResult.Updated, result);
         using WorkoutDbContext checkDb = CreateDbContext();
-        RecordDetailResponse? saved = await new RecordService(checkDb).GetByIdAsync(record.Id);
+        RecordDetailResponse? saved = await new RecordService(checkDb).GetByIdAsync(UserA, record.Id);
         Assert.NotNull(saved);
         Assert.Equal(
             [new SetResponse(1, 10, 60), new SetResponse(2, 8, 65)],
@@ -168,7 +168,7 @@ public class RecordServiceTests : SqliteServiceTestBase
         // Act（実行）
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new RecordService(db).UpdateAsync(record.Id, new UpdateRecordRequest
+            await new RecordService(db).UpdateAsync(UserA, record.Id, new UpdateRecordRequest
             {
                 Sets =
                 [
@@ -182,7 +182,7 @@ public class RecordServiceTests : SqliteServiceTestBase
 
         // Assert（検証）
         using WorkoutDbContext checkDb = CreateDbContext();
-        RecordDetailResponse? saved = await new RecordService(checkDb).GetByIdAsync(record.Id);
+        RecordDetailResponse? saved = await new RecordService(checkDb).GetByIdAsync(UserA, record.Id);
         Assert.NotNull(saved);
         Assert.Equal([1, 2, 3, 4], saved.Sets.Select(s => s.SetNumber));
         Assert.Equal([10, 10, 8, 6], saved.Sets.Select(s => s.Reps));
@@ -201,7 +201,7 @@ public class RecordServiceTests : SqliteServiceTestBase
         // Act（実行）
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new RecordService(db).UpdateAsync(record.Id, new UpdateRecordRequest
+            await new RecordService(db).UpdateAsync(UserA, record.Id, new UpdateRecordRequest
             {
                 Url = "https://example.com/new",
                 Memo = "フォーム良好",
@@ -211,7 +211,7 @@ public class RecordServiceTests : SqliteServiceTestBase
 
         // Assert（検証）
         using WorkoutDbContext checkDb = CreateDbContext();
-        RecordDetailResponse? saved = await new RecordService(checkDb).GetByIdAsync(record.Id);
+        RecordDetailResponse? saved = await new RecordService(checkDb).GetByIdAsync(UserA, record.Id);
         Assert.NotNull(saved);
         Assert.Equal("https://example.com/new", saved.Url);
         Assert.Equal("フォーム良好", saved.Memo);
@@ -229,7 +229,7 @@ public class RecordServiceTests : SqliteServiceTestBase
 
         // Act（実行）
         using WorkoutDbContext db = CreateDbContext();
-        UpdateRecordResult result = await new RecordService(db).UpdateAsync(record.Id, new UpdateRecordRequest
+        UpdateRecordResult result = await new RecordService(db).UpdateAsync(UserA, record.Id, new UpdateRecordRequest
         {
             Sets = [new SetRequest { SetNumber = 1, Reps = 10, Weight = null }],
         });
@@ -246,7 +246,7 @@ public class RecordServiceTests : SqliteServiceTestBase
     {
         // Act（実行）
         using WorkoutDbContext db = CreateDbContext();
-        UpdateRecordResult result = await new RecordService(db).UpdateAsync(99, new UpdateRecordRequest
+        UpdateRecordResult result = await new RecordService(db).UpdateAsync(UserA, 99, new UpdateRecordRequest
         {
             Sets = [new SetRequest { SetNumber = 1, Reps = 10, Weight = 60 }],
         });
@@ -272,7 +272,7 @@ public class RecordServiceTests : SqliteServiceTestBase
         // Act（実行）
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new ExerciseService(db).UpdateAsync(exercise.Id, new SaveExerciseRequest
+            await new ExerciseService(db).UpdateAsync(UserA, exercise.Id, new SaveExerciseRequest
             {
                 Name = "インクラインベンチプレス",
                 Category = Category.Free,
@@ -284,12 +284,12 @@ public class RecordServiceTests : SqliteServiceTestBase
         // Assert（検証）
         using WorkoutDbContext checkDb = CreateDbContext();
         var service = new RecordService(checkDb);
-        RecordDetailResponse? detail = await service.GetByIdAsync(record.Id);
+        RecordDetailResponse? detail = await service.GetByIdAsync(UserA, record.Id);
         Assert.NotNull(detail);
         Assert.Equal("インクラインベンチプレス", detail.ExerciseName);
         Assert.Equal(BodyPart.Shoulders, detail.BodyPart);
 
-        RecordSummaryResponse summary = Assert.Single(await service.GetListByDateAsync(Day));
+        RecordSummaryResponse summary = Assert.Single(await service.GetListByDateAsync(UserA, Day));
         Assert.Equal("インクラインベンチプレス", summary.ExerciseName);
     }
 
@@ -306,14 +306,14 @@ public class RecordServiceTests : SqliteServiceTestBase
         // Act（実行）
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new ExerciseService(db).DeleteAsync(exercise.Id);
+            await new ExerciseService(db).DeleteAsync(UserA, exercise.Id);
         }
 
         // Assert（検証）
         using WorkoutDbContext checkDb = CreateDbContext();
         var service = new RecordService(checkDb);
-        Assert.Equal("ベンチプレス", Assert.Single(await service.GetListByDateAsync(Day)).ExerciseName);
-        Assert.NotNull(await service.GetByIdAsync(record.Id));
+        Assert.Equal("ベンチプレス", Assert.Single(await service.GetListByDateAsync(UserA, Day)).ExerciseName);
+        Assert.NotNull(await service.GetByIdAsync(UserA, record.Id));
     }
 
     /// <summary>
@@ -325,10 +325,10 @@ public class RecordServiceTests : SqliteServiceTestBase
         // Arrange（準備）
         ExerciseResponse exercise = await CreateExerciseAsync();
         using WorkoutDbContext db = CreateDbContext();
-        await new ExerciseService(db).DeleteAsync(exercise.Id);
+        await new ExerciseService(db).DeleteAsync(UserA, exercise.Id);
 
         // Act（実行）
-        RecordDetailResponse? created = await new RecordService(db).CreateAsync(
+        RecordDetailResponse? created = await new RecordService(db).CreateAsync(UserA,
             new CreateRecordRequest { Date = Day, ExerciseId = exercise.Id });
 
         // Assert（検証）
@@ -353,7 +353,7 @@ public class RecordServiceTests : SqliteServiceTestBase
         bool deleted;
         using (WorkoutDbContext db = CreateDbContext())
         {
-            deleted = await new RecordService(db).DeleteAsync(record.Id);
+            deleted = await new RecordService(db).DeleteAsync(UserA, record.Id);
         }
 
         // Assert（検証）
@@ -361,6 +361,53 @@ public class RecordServiceTests : SqliteServiceTestBase
         using WorkoutDbContext checkDb = CreateDbContext();
         Assert.Equal(0, await checkDb.WorkoutRecords.CountAsync());
         Assert.Equal(0, await checkDb.WorkoutRecordSets.CountAsync());
+    }
+
+    #endregion
+
+    #region ユーザーごとの分離（F-21）
+
+    /// <summary>
+    /// ほかのユーザーの種目では記録を追加できないこと
+    /// </summary>
+    [Fact]
+    public async Task Create_OtherUsersExercise_ReturnsNull()
+    {
+        // Arrange（準備）
+        ExerciseResponse exercise = await CreateExerciseAsync(userId: UserA);
+
+        // Act（実行）
+        using WorkoutDbContext db = CreateDbContext();
+        RecordDetailResponse? created = await new RecordService(db).CreateAsync(UserB,
+            new CreateRecordRequest { Date = Day, ExerciseId = exercise.Id });
+
+        // Assert（検証）
+        Assert.Null(created);
+        Assert.Equal(0, await db.WorkoutRecords.CountAsync());
+    }
+
+    /// <summary>
+    /// ほかのユーザーの記録は一覧・詳細に出ず、削除もできないこと
+    /// </summary>
+    [Fact]
+    public async Task OtherUsersRecord_IsHiddenAndCannotBeDeleted()
+    {
+        // Arrange（準備）
+        ExerciseResponse exercise = await CreateExerciseAsync(userId: UserA);
+        RecordDetailResponse record = await CreateRecordAsync(Day, exercise.Id, UserA);
+        using WorkoutDbContext db = CreateDbContext();
+        var service = new RecordService(db);
+
+        // Act（実行）
+        IReadOnlyList<RecordSummaryResponse> list = await service.GetListByDateAsync(UserB, Day);
+        RecordDetailResponse? found = await service.GetByIdAsync(UserB, record.Id);
+        bool deleted = await service.DeleteAsync(UserB, record.Id);
+
+        // Assert（検証）
+        Assert.Empty(list);
+        Assert.Null(found);
+        Assert.False(deleted);
+        Assert.Equal(1, await db.WorkoutRecords.CountAsync());
     }
 
     #endregion

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using WorkoutApp.Api.Identity;
 using WorkoutApp.Api.Services;
 using WorkoutApp.Shared.Dtos;
 
@@ -27,7 +28,7 @@ public class CalendarController(ICalendarService service) : ControllerBase
         [FromQuery, Required(ErrorMessage = "年を指定してください"), Range(1, 9999, ErrorMessage = "年は{1}〜{2}で指定してください")] int? year,
         [FromQuery, Required(ErrorMessage = "月を指定してください"), Range(1, 12, ErrorMessage = "月は{1}〜{2}で指定してください")] int? month)
     {
-        return Ok(await service.GetMonthAsync(year!.Value, month!.Value));
+        return Ok(await service.GetMonthAsync(User.GetUserId(), year!.Value, month!.Value));
     }
 
     #endregion

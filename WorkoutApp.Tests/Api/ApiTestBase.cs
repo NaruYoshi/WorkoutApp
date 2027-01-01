@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using WorkoutApp.Shared.Dtos;
 
@@ -6,7 +7,7 @@ namespace WorkoutApp.Tests.Api;
 /// <summary>
 /// APIのテストの共通処理（テストごとにアプリを起動し、HTTPリクエストを送って確認）
 /// </summary>
-public abstract class ApiTestBase : IDisposable
+public abstract class ApiTestBase : IAsyncLifetime
 {
     #region フィールド
 
@@ -17,33 +18,80 @@ public abstract class ApiTestBase : IDisposable
 
     #endregion
 
+    #region 定数
+
+    /// <summary>
+    /// テストで使うパスワード（8文字以上・英字と数字を含む）
+    /// </summary>
+    protected const string TestPassword = "password1";
+
+    #endregion
+
     #region プロパティ
 
     /// <summary>
-    /// テスト用のアプリにリクエストを送るクライアント
+    /// テスト用のアプリにリクエストを送るクライアント（ログイン済み）
     /// </summary>
-    protected HttpClient Client { get; }
+    protected HttpClient Client { get; private set; } = null!;
 
     #endregion
 
     #region 準備・後片付け
 
     /// <summary>
-    /// テストごとの準備（アプリを起動してクライアントを作成）
+    /// テストごとの準備（アプリを起動し、ユーザーを登録してログインしたクライアントを作成）
     /// </summary>
-    protected ApiTestBase()
+    /// <returns>非同期処理</returns>
+    public async Task InitializeAsync()
     {
-        Client = _factory.CreateClient();
+        Client = await CreateClientForAsync("user@example.com");
     }
 
     /// <summary>
     /// テストごとの後片付け（アプリを終了してDBを破棄）
     /// </summary>
-    public void Dispose()
+    /// <returns>非同期処理</returns>
+    public Task DisposeAsync()
     {
         Client.Dispose();
         _factory.Dispose();
-        GC.SuppressFinalize(this);
+        return Task.CompletedTask;
+    }
+
+    #endregion
+
+    #region ログイン
+
+    /// <summary>
+    /// 未ログインのクライアントを作成
+    /// </summary>
+    /// <returns>トークンを持たないクライアント</returns>
+    protected HttpClient CreateAnonymousClient()
+    {
+        return _factory.CreateClient();
+    }
+
+    /// <summary>
+    /// ユーザーを登録してログインしたクライアントを作成
+    /// </summary>
+    /// <param name="email">メールアドレス</param>
+    /// <returns>アクセストークンを付けて送るクライアント</returns>
+    protected async Task<HttpClient> CreateClientForAsync(string email)
+    {
+        HttpClient client = _factory.CreateClient();
+
+        // ユーザー登録
+        HttpResponseMessage register = await client.PostAsJsonAsync("/api/auth/register", new { email, password = TestPassword });
+        register.EnsureSuccessStatusCode();
+
+        // ログインしてアクセストークンを取得
+        HttpResponseMessage login = await client.PostAsJsonAsync("/api/auth/login", new { email, password = TestPassword });
+        login.EnsureSuccessStatusCode();
+        TokenResponse token = (await login.Content.ReadFromJsonAsync<TokenResponse>())!;
+
+        // 以後のリクエストにアクセストークンを付ける
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        return client;
     }
 
     #endregion
@@ -76,6 +124,19 @@ public abstract class ApiTestBase : IDisposable
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<RecordDetailResponse>())!;
     }
+
+    #endregion
+
+    #region 型
+
+    /// <summary>
+    /// ログインAPIが返すトークン（テストで使う項目だけ）
+    /// </summary>
+    /// <param name="TokenType">トークンの種類（"Bearer"）</param>
+    /// <param name="AccessToken">アクセストークン</param>
+    /// <param name="ExpiresIn">アクセストークンの有効秒数</param>
+    /// <param name="RefreshToken">更新用トークン</param>
+    protected record TokenResponse(string TokenType, string AccessToken, long ExpiresIn, string RefreshToken);
 
     #endregion
 }

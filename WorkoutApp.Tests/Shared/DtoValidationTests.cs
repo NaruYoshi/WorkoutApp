@@ -192,6 +192,67 @@ public class DtoValidationTests
 
     #endregion
 
+    #region アカウント
+
+    /// <summary>
+    /// ルールに合うパスワードと一致する確認用パスワードならエラーにならないこと
+    /// </summary>
+    [Fact]
+    public void RegisterForm_Valid_HasNoErrors()
+    {
+        // Act（実行）
+        List<ValidationResult> errors = Validate(new RegisterForm
+        {
+            Email = "user@example.com",
+            Password = "password1",
+            ConfirmPassword = "password1",
+        });
+
+        // Assert（検証）
+        Assert.Empty(errors);
+    }
+
+    /// <summary>
+    /// 短い・英字なし・数字なし・確認用と不一致のパスワードは、それぞれのエラーになること（APIと同じルール）
+    /// </summary>
+    /// <param name="password">パスワード</param>
+    /// <param name="confirm">確認用パスワード</param>
+    /// <param name="expected">出るはずのメッセージ</param>
+    [Theory]
+    [InlineData("pass1", "pass1", "パスワードは8文字以上にしてください")]
+    [InlineData("12345678", "12345678", "パスワードに英字を含めてください")]
+    [InlineData("password", "password", "パスワードに数字を含めてください")]
+    [InlineData("password1", "password2", "パスワードが一致しません")]
+    public void RegisterForm_PasswordRules_HasErrors(string password, string confirm, string expected)
+    {
+        // Act（実行）
+        List<ValidationResult> errors = Validate(new RegisterForm
+        {
+            Email = "user@example.com",
+            Password = password,
+            ConfirmPassword = confirm,
+        });
+
+        // Assert（検証）
+        Assert.Contains(expected, errors.Select(e => e.ErrorMessage));
+    }
+
+    /// <summary>
+    /// メールアドレスの形式が違うとエラーになること
+    /// </summary>
+    [Fact]
+    public void LoginForm_InvalidEmail_HasError()
+    {
+        // Act（実行）
+        List<ValidationResult> errors = Validate(new LoginForm { Email = "not-an-email", Password = "x" });
+
+        // Assert（検証）
+        ValidationResult error = Assert.Single(errors);
+        Assert.Equal(nameof(LoginForm.Email), Assert.Single(error.MemberNames));
+    }
+
+    #endregion
+
     #region 共通メソッド
 
     /// <summary>

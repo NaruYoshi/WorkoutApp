@@ -399,3 +399,39 @@ a, .btn-link {
     .loading-progress-text:after {
         content: var(--blazor-load-percentage-text, "Loading");
     }
+
+/* =========================================================
+   ログイン・新規登録（⑦⑧）
+   ========================================================= */
+.auth-page {
+    max-width: 24rem;
+    margin: 0 auto;
+    padding: 1rem 0.25rem 2rem;
+}
+
+/* アイコンとアプリ名 */
+.auth-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 2.5rem 0 2rem;
+}
+
+    .auth-brand h1 {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--brand-navy);
+    }
+
+/* 「新規登録」へのリンク */
+.auth-switch {
+    margin-top: 1.5rem;
+    text-align: center;
+}
+
+/* パスワードを忘れたときの注意 */
+.auth-note {
+    margin-top: 1rem;
+}

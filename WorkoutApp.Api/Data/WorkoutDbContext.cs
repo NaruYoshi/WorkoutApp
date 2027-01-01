@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using WorkoutApp.Api.Entities;
 using WorkoutApp.Shared.Validation;
@@ -6,9 +8,10 @@ namespace WorkoutApp.Api.Data;
 
 /// <summary>
 /// トレーニング記録DBへのアクセスを提供するクラス
+/// ※IdentityDbContext を継承し、ユーザー関連のテーブル（AspNetUsers など）も同じDBに作成
 /// </summary>
 /// <param name="options">接続先などのDB設定(DIで自動的に渡される)</param>
-public class WorkoutDbContext(DbContextOptions<WorkoutDbContext> options) : DbContext(options)
+public class WorkoutDbContext(DbContextOptions<WorkoutDbContext> options) : IdentityDbContext<IdentityUser>(options)
 {
     #region テーブル
 
@@ -55,6 +58,16 @@ public class WorkoutDbContext(DbContextOptions<WorkoutDbContext> options) : DbCo
 
             entity.Property(e => e.Url).HasMaxLength(WorkoutLimits.UrlMaxLength);
             entity.Property(e => e.Memo).HasMaxLength(WorkoutLimits.MemoMaxLength);
+
+            // 持ち主のユーザーへの外部キー
+            // ※Restrict：種目を持っているユーザーの行は消せない（退会機能は対象外）
+            entity.HasOne<IdentityUser>()
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ユーザーごと・区分ごとに種目一覧を取得するため索引を作成
+            entity.HasIndex(e => new { e.UserId, e.Category });
 
             // 初期値のセットへの関連
             // ※Cascade：種目の行が消えれば初期値のセットも消える（種目は論理削除なので通常は消えない）
