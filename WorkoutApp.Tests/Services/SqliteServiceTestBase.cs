@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using WorkoutApp.Api.Data;
@@ -13,6 +14,20 @@ namespace WorkoutApp.Tests.Services;
 /// </summary>
 public abstract class SqliteServiceTestBase : IDisposable
 {
+    #region 定数
+
+    /// <summary>
+    /// テスト用のユーザーA（通常はこのユーザーで操作）
+    /// </summary>
+    protected const string UserA = "user-a";
+
+    /// <summary>
+    /// テスト用のユーザーB（ほかのユーザーのデータが見えないことの確認用）
+    /// </summary>
+    protected const string UserB = "user-b";
+
+    #endregion
+
     #region フィールド
 
     /// <summary>
@@ -36,6 +51,12 @@ public abstract class SqliteServiceTestBase : IDisposable
         // テーブルを作成
         using WorkoutDbContext db = CreateDbContext();
         db.Database.EnsureCreated();
+
+        // テスト用のユーザーを登録（種目の UserId は AspNetUsers への外部キーのため）
+        db.Users.AddRange(
+            new IdentityUser { Id = UserA, UserName = "a@example.com", Email = "a@example.com" },
+            new IdentityUser { Id = UserB, UserName = "b@example.com", Email = "b@example.com" });
+        db.SaveChanges();
     }
 
     /// <summary>
@@ -75,6 +96,7 @@ public abstract class SqliteServiceTestBase : IDisposable
     /// <param name="weight">重量</param>
     /// <param name="reps">回数</param>
     /// <param name="url">参考URL</param>
+    /// <param name="userId">持ち主のユーザーID</param>
     /// <returns>登録した種目</returns>
     protected async Task<ExerciseResponse> CreateExerciseAsync(
         string name = "ベンチプレス",
@@ -83,10 +105,11 @@ public abstract class SqliteServiceTestBase : IDisposable
         int setCount = 3,
         double? weight = 60,
         int reps = 10,
-        string? url = null)
+        string? url = null,
+        string userId = UserA)
     {
         using WorkoutDbContext db = CreateDbContext();
-        return await new ExerciseService(db).CreateAsync(new SaveExerciseRequest
+        return await new ExerciseService(db).CreateAsync(userId, new SaveExerciseRequest
         {
             Name = name,
             Category = category,
@@ -101,11 +124,12 @@ public abstract class SqliteServiceTestBase : IDisposable
     /// </summary>
     /// <param name="date">実施日</param>
     /// <param name="exerciseId">種目ID</param>
+    /// <param name="userId">操作するユーザーID</param>
     /// <returns>追加した記録の詳細</returns>
-    protected async Task<RecordDetailResponse> CreateRecordAsync(DateOnly date, int exerciseId)
+    protected async Task<RecordDetailResponse> CreateRecordAsync(DateOnly date, int exerciseId, string userId = UserA)
     {
         using WorkoutDbContext db = CreateDbContext();
-        RecordDetailResponse? record = await new RecordService(db).CreateAsync(
+        RecordDetailResponse? record = await new RecordService(db).CreateAsync(userId,
             new CreateRecordRequest { Date = date, ExerciseId = exerciseId });
 
         // 下準備の失敗はテスト対象の失敗と区別できるよう、ここで止める

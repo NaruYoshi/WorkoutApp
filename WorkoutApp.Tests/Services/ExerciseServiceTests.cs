@@ -25,7 +25,7 @@ public class ExerciseServiceTests : SqliteServiceTestBase
 
         // Act（実行）
         using WorkoutDbContext db = CreateDbContext();
-        IReadOnlyList<ExerciseResponse> list = await new ExerciseService(db).GetListAsync(Category.Free);
+        IReadOnlyList<ExerciseResponse> list = await new ExerciseService(db).GetListAsync(UserA, Category.Free);
 
         // Assert（検証）
         Assert.Equal(["ベンチプレス", "スクワット"], list.Select(e => e.Name));
@@ -42,12 +42,12 @@ public class ExerciseServiceTests : SqliteServiceTestBase
         await CreateExerciseAsync("残す種目");
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new ExerciseService(db).DeleteAsync(deleted.Id);
+            await new ExerciseService(db).DeleteAsync(UserA, deleted.Id);
         }
 
         // Act（実行）
         using WorkoutDbContext checkDb = CreateDbContext();
-        IReadOnlyList<ExerciseResponse> list = await new ExerciseService(checkDb).GetListAsync(Category.Free);
+        IReadOnlyList<ExerciseResponse> list = await new ExerciseService(checkDb).GetListAsync(UserA, Category.Free);
 
         // Assert（検証）
         Assert.Equal(["残す種目"], list.Select(e => e.Name));
@@ -65,7 +65,7 @@ public class ExerciseServiceTests : SqliteServiceTestBase
     {
         // Act（実行）
         using WorkoutDbContext db = CreateDbContext();
-        ExerciseResponse created = await new ExerciseService(db).CreateAsync(new SaveExerciseRequest
+        ExerciseResponse created = await new ExerciseService(db).CreateAsync(UserA, new SaveExerciseRequest
         {
             Name = "  ベンチプレス  ",
             Category = Category.Free,
@@ -77,7 +77,7 @@ public class ExerciseServiceTests : SqliteServiceTestBase
 
         // Assert（検証）
         using WorkoutDbContext checkDb = CreateDbContext();
-        ExerciseResponse? saved = await new ExerciseService(checkDb).GetByIdAsync(created.Id);
+        ExerciseResponse? saved = await new ExerciseService(checkDb).GetByIdAsync(UserA, created.Id);
         Assert.NotNull(saved);
         Assert.Equal("ベンチプレス", saved.Name);
         Assert.Equal(3, saved.DefaultSets.Count);
@@ -95,10 +95,10 @@ public class ExerciseServiceTests : SqliteServiceTestBase
         ExerciseResponse exercise = await CreateExerciseAsync();
         using WorkoutDbContext db = CreateDbContext();
         var service = new ExerciseService(db);
-        await service.DeleteAsync(exercise.Id);
+        await service.DeleteAsync(UserA, exercise.Id);
 
         // Act（実行）
-        bool updated = await service.UpdateAsync(exercise.Id, new SaveExerciseRequest
+        bool updated = await service.UpdateAsync(UserA, exercise.Id, new SaveExerciseRequest
         {
             Name = "変更",
             Category = Category.Free,
@@ -126,13 +126,13 @@ public class ExerciseServiceTests : SqliteServiceTestBase
         var service = new ExerciseService(db);
 
         // Act（実行）
-        bool first = await service.DeleteAsync(exercise.Id);
-        bool second = await service.DeleteAsync(exercise.Id);
+        bool first = await service.DeleteAsync(UserA, exercise.Id);
+        bool second = await service.DeleteAsync(UserA, exercise.Id);
 
         // Assert（検証）
         Assert.True(first);
         Assert.False(second);
-        Assert.Null(await service.GetByIdAsync(exercise.Id));
+        Assert.Null(await service.GetByIdAsync(UserA, exercise.Id));
     }
 
     /// <summary>
@@ -147,13 +147,67 @@ public class ExerciseServiceTests : SqliteServiceTestBase
         // Act（実行）
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new ExerciseService(db).DeleteAsync(exercise.Id);
+            await new ExerciseService(db).DeleteAsync(UserA, exercise.Id);
         }
 
         // Assert（検証）
         using WorkoutDbContext checkDb = CreateDbContext();
         var row = checkDb.Exercises.Single(e => e.Id == exercise.Id);
         Assert.True(row.IsDeleted);
+    }
+
+    #endregion
+
+    #region ユーザーごとの分離（F-21）
+
+    /// <summary>
+    /// 一覧にはログイン中のユーザーの種目だけが出ること
+    /// </summary>
+    [Fact]
+    public async Task GetList_ReturnsOnlyOwnExercises()
+    {
+        // Arrange（準備）
+        await CreateExerciseAsync("Aの種目", userId: UserA);
+        await CreateExerciseAsync("Bの種目", userId: UserB);
+
+        // Act（実行）
+        using WorkoutDbContext db = CreateDbContext();
+        IReadOnlyList<ExerciseResponse> list = await new ExerciseService(db).GetListAsync(UserB, null);
+
+        // Assert（検証）
+        Assert.Equal(["Bの種目"], list.Select(e => e.Name));
+    }
+
+    /// <summary>
+    /// ほかのユーザーの種目は取得・更新・削除できないこと
+    /// </summary>
+    [Fact]
+    public async Task OtherUsersExercise_CannotBeReadUpdatedOrDeleted()
+    {
+        // Arrange（準備）
+        ExerciseResponse exercise = await CreateExerciseAsync("Aの種目", userId: UserA);
+        using WorkoutDbContext db = CreateDbContext();
+        var service = new ExerciseService(db);
+
+        // Act（実行）
+        ExerciseResponse? found = await service.GetByIdAsync(UserB, exercise.Id);
+        bool updated = await service.UpdateAsync(UserB, exercise.Id, new SaveExerciseRequest
+        {
+            Name = "乗っ取り",
+            Category = Category.Free,
+            BodyPart = BodyPart.Chest,
+            DefaultSets = TestSets.Create(1, 10, 60),
+        });
+        bool deleted = await service.DeleteAsync(UserB, exercise.Id);
+
+        // Assert（検証）
+        Assert.Null(found);
+        Assert.False(updated);
+        Assert.False(deleted);
+        using WorkoutDbContext checkDb = CreateDbContext();
+        var row = checkDb.Exercises.Single(e => e.Id == exercise.Id);
+        Assert.Equal("Aの種目", row.Name);
+        Assert.False(row.IsDeleted);
     }
 
     #endregion

@@ -108,7 +108,7 @@ public class CalendarServiceTests : SqliteServiceTestBase
         await CreateRecordAsync(new DateOnly(2026, 12, 28), exercise.Id);
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new ExerciseService(db).UpdateAsync(exercise.Id, new SaveExerciseRequest
+            await new ExerciseService(db).UpdateAsync(UserA, exercise.Id, new SaveExerciseRequest
             {
                 Name = exercise.Name,
                 Category = exercise.Category,
@@ -135,7 +135,7 @@ public class CalendarServiceTests : SqliteServiceTestBase
         await CreateRecordAsync(new DateOnly(2026, 12, 28), exercise.Id);
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new ExerciseService(db).DeleteAsync(exercise.Id);
+            await new ExerciseService(db).DeleteAsync(UserA, exercise.Id);
         }
 
         // Act（実行）
@@ -156,8 +156,30 @@ public class CalendarServiceTests : SqliteServiceTestBase
         RecordDetailResponse record = await CreateRecordAsync(new DateOnly(2026, 12, 28), exercise.Id);
         using (WorkoutDbContext db = CreateDbContext())
         {
-            await new RecordService(db).DeleteAsync(record.Id);
+            await new RecordService(db).DeleteAsync(UserA, record.Id);
         }
+
+        // Act（実行）
+        CalendarMonthResponse month = await GetMonthAsync(2026, 12);
+
+        // Assert（検証）
+        Assert.Equal(0, month.TrainingDays);
+        Assert.Empty(month.Days);
+    }
+
+    #endregion
+
+    #region ユーザーごとの分離（F-21）
+
+    /// <summary>
+    /// ほかのユーザーの記録はカレンダーの集計に入らないこと
+    /// </summary>
+    [Fact]
+    public async Task GetMonth_ExcludesOtherUsersRecords()
+    {
+        // Arrange（準備）
+        ExerciseResponse exercise = await CreateExerciseAsync(userId: UserB);
+        await CreateRecordAsync(new DateOnly(2026, 12, 28), exercise.Id, UserB);
 
         // Act（実行）
         CalendarMonthResponse month = await GetMonthAsync(2026, 12);
@@ -180,7 +202,7 @@ public class CalendarServiceTests : SqliteServiceTestBase
     private async Task<CalendarMonthResponse> GetMonthAsync(int year, int month)
     {
         using WorkoutDbContext db = CreateDbContext();
-        return await new CalendarService(db).GetMonthAsync(year, month);
+        return await new CalendarService(db).GetMonthAsync(UserA, year, month);
     }
 
     #endregion

@@ -22,3 +22,17 @@
     font-size: 1.4rem;
     line-height: 1;
 }
+
+/* メールアドレスは長いことがあるため、はみ出す分は「…」にする */
+.settings-email {
+    min-width: 0;
+    margin-left: 1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ログアウト：行全体がボタン（文字は赤。押したときも赤のまま） */
+.settings-logout, .settings-logout:hover, .settings-logout:active {
+    color: var(--danger);
+}

@@ -14,16 +14,16 @@ public class CalendarService(WorkoutDbContext db) : ICalendarService
     #region 公開メソッド
 
     /// <inheritdoc />
-    public async Task<CalendarMonthResponse> GetMonthAsync(int year, int month)
+    public async Task<CalendarMonthResponse> GetMonthAsync(string userId, int year, int month)
     {
         // 月初と月末の日付
         var first = new DateOnly(year, month, 1);
         var last = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
 
-        // その月の記録から「日付と部位の組み合わせ」を重複なしで取得
+        // ログイン中のユーザーの、その月の記録から「日付と部位の組み合わせ」を重複なしで取得
         // ※同じ日に胸の記録が2件あっても、(日付, 胸) は1行だけになる
         var rows = await db.WorkoutRecords
-            .Where(r => r.Date >= first && r.Date <= last)
+            .Where(r => r.Exercise.UserId == userId && r.Date >= first && r.Date <= last)
             .Select(r => new { r.Date, r.Exercise.BodyPart })
             .Distinct()
             .ToListAsync();

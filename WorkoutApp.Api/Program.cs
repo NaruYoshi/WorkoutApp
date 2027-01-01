@@ -1,6 +1,10 @@
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using WorkoutApp.Api.Data;
+using WorkoutApp.Api.Identity;
 using WorkoutApp.Api.Services;
+using WorkoutApp.Shared.Validation;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +22,44 @@ builder.Services.AddProblemDetails();
 // ※接続先は appsettings.json の ConnectionStrings:WorkoutDb から取得
 builder.Services.AddDbContext<WorkoutDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("WorkoutDb")));
+
+// ログイン機能（ASP.NET Core Identity）を登録
+// ※ユーザー情報は WorkoutDbContext と同じDB（AspNetUsers など）に保存
+// ※MapIdentityApi 用のエンドポイント（登録・ログイン・更新など）とトークン認証も一緒に登録
+builder.Services
+    .AddIdentityApiEndpoints<IdentityUser>(options =>
+    {
+        // パスワードのルール（8文字以上・英字と数字を含む。英字のチェックは LetterPasswordValidator）
+        options.Password.RequiredLength = AccountRules.PasswordMinLength;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequiredUniqueChars = 1;
+
+        // 同じメールアドレスは1人だけ。確認メールは送らない
+        options.User.RequireUniqueEmail = true;
+        options.SignIn.RequireConfirmedEmail = false;
+
+        // 5回続けて間違えたら5分ロック（Identity の既定値を明示）
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+        options.Lockout.AllowedForNewUsers = true;
+    })
+    .AddEntityFrameworkStores<WorkoutDbContext>()
+    .AddPasswordValidator<LetterPasswordValidator>()
+    .AddErrorDescriber<JapaneseIdentityErrorDescriber>();
+
+// トークンの有効期限（アクセストークン1時間・更新用トークン14日）
+// ※更新用トークンは更新のたびに14日延びる（使い続ければログインし直し不要）
+builder.Services.Configure<BearerTokenOptions>(IdentityConstants.BearerScheme, options =>
+{
+    options.BearerTokenExpiration = TimeSpan.FromHours(1);
+    options.RefreshTokenExpiration = TimeSpan.FromDays(14);
+});
+
+// 持ち主のいない種目の引き継ぎ（起動時に実行）
+builder.Services.AddScoped<OrphanDataClaimer>();
 
 // 業務ルール（種目・記録・カレンダー）を登録
 // ※リクエストごとに1つのインスタンスを作成（DbContext の寿命に合わせる）
@@ -61,10 +103,19 @@ app.UseHttpsRedirection();
 // CORSポリシーを適用
 app.UseCors("AllowWeb");
 
+// ログイン状態の確認（トークンの読み取り）→ 権限の確認 の順に実行
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+// ログイン関連のAPI（/api/auth/register, /api/auth/login, /api/auth/refresh など）
+app.MapGroup("/api/auth").MapIdentityApi<IdentityUser>();
+
+// 種目・記録・カレンダーのAPIはログイン必須（未ログインは 401）
+app.MapControllers().RequireAuthorization();
 
 #endregion
+
+// 持ち主のいない種目をユーザーに引き継ぎ
+await OrphanDataClaimer.RunAtStartupAsync(app.Services);
 
 app.Run();

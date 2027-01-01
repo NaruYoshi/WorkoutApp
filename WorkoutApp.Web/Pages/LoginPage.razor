@@ -1,0 +1,127 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@inject AuthApiClient AuthApi
+@inject AuthTokenStore TokenStore
+@inject NavigationManager Navigation
+
+<PageTitle>ログイン - 筋ログ</PageTitle>
+
+@* ⑦ ログイン（画面下のメニューは出さない） *@
+<div class="auth-page">
+    <div class="auth-brand">
+        <img src="icon.svg" alt="" width="72" height="72" />
+        <h1>筋ログ</h1>
+    </div>
+
+    <EditForm Model="form" OnValidSubmit="LoginAsync">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label" for="login-email">メールアドレス</label>
+            <InputText id="login-email" type="email" inputmode="email" autocomplete="username" class="form-control"
+                       @bind-Value="form.Email" maxlength="@AccountRules.EmailMaxLength" />
+            <ValidationMessage For="() => form.Email" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="login-password">パスワード</label>
+            <InputText id="login-password" type="password" autocomplete="current-password" class="form-control"
+                       @bind-Value="form.Password" maxlength="@AccountRules.PasswordMaxLength" />
+            <ValidationMessage For="() => form.Password" />
+        </div>
+
+        @if (errorMessage is not null)
+        {
+            <p class="error-message" role="alert">@errorMessage</p>
+        }
+
+        <div class="form-actions">
+            @* 送信中はボタンを無効化し、二重送信を防止 *@
+            <button type="submit" class="btn btn-navy" disabled="@isBusy">ログイン</button>
+        </div>
+    </EditForm>
+
+    <p class="auth-switch">
+        はじめて使う方は <a href="@RegisterUrl">新規登録</a>
+    </p>
+</div>
+
+@code {
+    #region フィールド
+
+    /// <summary>
+    /// 入力内容
+    /// </summary>
+    private readonly LoginForm form = new();
+
+    /// <summary>
+    /// ログインに失敗したときのメッセージ
+    /// </summary>
+    private string? errorMessage;
+
+    /// <summary>
+    /// 通信中かどうか（二重送信防止）
+    /// </summary>
+    private bool isBusy;
+
+    #endregion
+
+    #region パラメーター
+
+    /// <summary>
+    /// URLの ?returnUrl=（ログイン後に戻る画面）
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    #endregion
+
+    #region プロパティ
+
+    /// <summary>
+    /// 新規登録画面のURL（戻り先を引き継ぐ）
+    /// </summary>
+    private string RegisterUrl => string.IsNullOrEmpty(ReturnUrl) ? "register" : $"register?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    #endregion
+
+    #region イベント処理
+
+    /// <summary>
+    /// ログインして、元の画面（なければカレンダー）へ移動
+    /// </summary>
+    /// <returns>非同期処理</returns>
+    private async Task LoginAsync()
+    {
+        isBusy = true;
+        errorMessage = null;
+
+        try
+        {
+            AuthResult result = await AuthApi.LoginAsync(form.Email.Trim(), form.Password);
+
+            // 失敗したら理由に合わせたメッセージを出す
+            if (result.Status != AuthStatus.Success || result.Tokens is null)
+            {
+                errorMessage = result.Status switch
+                {
+                    AuthStatus.InvalidCredentials => AccountRules.LoginFailedMessage,
+                    AuthStatus.LockedOut => "パスワードを続けて間違えたため、5分間ログインできません",
+                    AuthStatus.NetworkError => "サーバーにつながりません。通信環境を確認してください",
+                    _ => "ログインできませんでした。時間をおいてもう一度お試しください",
+                };
+                return;
+            }
+
+            // トークンを保存（ログイン状態が画面に通知される）
+            await TokenStore.SaveAsync(result.Tokens, form.Email.Trim());
+            Navigation.NavigateTo(ReturnUrlRules.Sanitize(ReturnUrl), replace: true);
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    #endregion
+}

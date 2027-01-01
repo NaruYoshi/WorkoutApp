@@ -1,4 +1,6 @@
 @page "/settings"
+@inject AuthTokenStore TokenStore
+@inject NavigationManager Navigation
 
 <PageTitle>設定 - 筋ログ</PageTitle>
 
@@ -10,6 +12,20 @@
 </header>
 
 @* 設定の項目一覧（行をタップするとその画面へ） *@
+<h2 class="section-title">アカウント</h2>
+<ul class="item-list">
+    @* ログイン中のメールアドレス（表示だけ） *@
+    <li class="settings-info">
+        <span>メールアドレス</span>
+        <AuthorizeView>
+            <span class="settings-info-value settings-email">@(context.User.Identity?.Name ?? "-")</span>
+        </AuthorizeView>
+    </li>
+    <li>
+        <button type="button" class="item-main settings-logout" @onclick="LogoutAsync">ログアウト</button>
+    </li>
+</ul>
+
 <h2 class="section-title">ヘルプ</h2>
 <ul class="item-list">
     <li>
@@ -42,6 +58,21 @@
     /// アプリのバージョン（プロジェクトの Version。例：1.0.0）
     /// </summary>
     private static string AppVersion => typeof(SettingsPage).Assembly.GetName().Version?.ToString(3) ?? "-";
+
+    #endregion
+
+    #region イベント処理
+
+    /// <summary>
+    /// ログアウトしてログイン画面へ移動
+    /// ※この端末のログイン情報を消すだけ（記録はサーバーに残る）
+    /// </summary>
+    /// <returns>非同期処理</returns>
+    private async Task LogoutAsync()
+    {
+        await TokenStore.ClearAsync();
+        Navigation.NavigateTo("login", replace: true);
+    }
 
     #endregion
 }
