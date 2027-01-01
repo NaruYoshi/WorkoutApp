@@ -23,6 +23,7 @@ SQLite（workout.db）
 
 WorkoutApp.Shared（クラスライブラリ）       … 画面と API が共通で使う enum・DTO・入力チェック・表示ルール
 WorkoutApp.Tests（xUnit）                    … サービス・API・表示ルールのテスト
+tools/ImportFromCsv                          … 他の筋トレ記録アプリの CSV を取り込む移行ツール（一度きりの実行用）
 ```
 
 画面と API は別々のアプリで、HTTP と JSON だけでつながっています。
@@ -186,6 +187,23 @@ dotnet run
 まず「記録」→「追加」で種目を登録し、種目をタップすると記録が追加されます。
 
 API の URL は `WorkoutApp.Web/wwwroot/appsettings.json` の `ApiBaseUrl`、画面からの呼び出しを許可するオリジンは `WorkoutApp.Api/appsettings.json` の `Cors:AllowedOrigins` で設定します。
+
+### 他アプリの記録を取り込む（CSV）
+
+他の筋トレ記録アプリから書き出した CSV（トレーニング記録・メニュー記録）を、登録済みユーザーの記録として取り込めます。
+取り込む前に API を止め、DB のバックアップを取ってください。
+
+```powershell
+cd tools/ImportFromCsv
+# まず --dry-run で件数と注意点だけ確認（書き込みはしない）
+dotnet run ImportFromCsv.cs -- ..\..\WorkoutApp.Api\workout.db トレーニング記録.csv メニュー記録.csv あなたのメールアドレス --dry-run
+# 問題なければ --dry-run を外して実行
+```
+
+- 区分「有酸素」と、記録が 0 件のメニューは取り込みません
+- 部位「腕」は種目名で二頭・三頭に振り分け、重量 0 は「重量なし」として登録します
+- 同じ内容の記録がすでにあれば飛ばすため、2 回実行しても二重にはなりません
+- CSV は個人の記録なので、リポジトリには入れません（`.gitignore` で除外）
 
 ## 今後の予定
 

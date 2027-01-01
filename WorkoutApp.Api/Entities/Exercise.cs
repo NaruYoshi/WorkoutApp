@@ -17,9 +17,9 @@ public class Exercise
 
     /// <summary>
     /// 持ち主のユーザーID（AspNetUsers.Id への外部キー）
-    /// ※ログイン機能を入れる前の種目は null。起動時に持ち主を設定（OrphanDataClaimer）
+    /// ※必須。作成時に必ず指定するよう required を付与
     /// </summary>
-    public string? UserId { get; set; }
+    public required string UserId { get; set; }
 
     /// <summary>
     /// 種目名（1〜50文字）

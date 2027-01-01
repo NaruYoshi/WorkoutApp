@@ -58,9 +58,6 @@ builder.Services.Configure<BearerTokenOptions>(IdentityConstants.BearerScheme, o
     options.RefreshTokenExpiration = TimeSpan.FromDays(14);
 });
 
-// 持ち主のいない種目の引き継ぎ（起動時に実行）
-builder.Services.AddScoped<OrphanDataClaimer>();
-
 // 業務ルール（種目・記録・カレンダー）を登録
 // ※リクエストごとに1つのインスタンスを作成（DbContext の寿命に合わせる）
 builder.Services.AddScoped<IExerciseService, ExerciseService>();
@@ -114,8 +111,5 @@ app.MapGroup("/api/auth").MapIdentityApi<IdentityUser>();
 app.MapControllers().RequireAuthorization();
 
 #endregion
-
-// 持ち主のいない種目をユーザーに引き継ぎ
-await OrphanDataClaimer.RunAtStartupAsync(app.Services);
 
 app.Run();

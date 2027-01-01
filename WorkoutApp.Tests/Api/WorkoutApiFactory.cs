@@ -41,7 +41,7 @@ public class WorkoutApiFactory : WebApplicationFactory<Program>
             _connection.Open();
             services.AddDbContext<WorkoutDbContext>(options => options.UseSqlite(_connection));
 
-            // アプリ起動時の処理（持ち主のいない種目の引き継ぎ）より前に、テーブルを作成
+            // メモリ上のDBにテーブルを作成
             CreateTables();
         });
     }
