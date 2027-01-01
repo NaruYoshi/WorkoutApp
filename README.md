@@ -73,7 +73,8 @@ DTO と入力チェックは WorkoutApp.Shared にまとめ、画面と API で�
 - Blazor WebAssembly（PWA）
 - Entity Framework Core 10 / SQLite
 - xUnit / WebApplicationFactory
-- GitHub Actions（CI）
+- GitHub Actions（CI・デプロイ）
+- Azure App Service / Azure Static Web Apps
 
 ## 設計で意識したこと
 
@@ -153,6 +154,7 @@ dotnet test
 
 どのテストもメモリ上の DB を使うため、開発用の DB ファイルには影響しません。
 `main` ブランチへの push とプルリクエストのたびに、GitHub Actions でビルドとテストを自動実行しています。
+`main` への push（マージ）でテストが通ると、API は Azure App Service、画面は Azure Static Web Apps へ自動でデプロイされます。
 
 ## 動かし方
 
