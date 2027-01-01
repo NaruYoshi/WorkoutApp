@@ -1,4 +1,5 @@
 # push・プルリクエストのたびにビルドとテストを自動実行
+# main への push（マージ）でテストが通ったら、Azure へ自動デプロイ
 name: CI
 
 on:
@@ -33,3 +34,61 @@ jobs:
       # テストを実行
       - name: Test
         run: dotnet test --no-build
+
+  # API を Azure App Service へデプロイ（main への push のときだけ）
+  deploy-api:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy-api
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # 公開用にビルド（Release 構成）
+      - name: Publish
+        run: dotnet publish WorkoutApp.Api -c Release -o publish/api
+
+      # 発行プロファイル（GitHub の Secrets に登録）を使ってデプロイ
+      - name: Deploy to App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: kinlog-api
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: publish/api
+
+  # 画面を Azure Static Web Apps へデプロイ（main への push のときだけ）
+  deploy-web:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy-web
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # 公開用にビルド（Release 構成。wwwroot に配信するファイルがそろう）
+      - name: Publish
+        run: dotnet publish WorkoutApp.Web -c Release -o publish/web
+
+      # デプロイトークン（GitHub の Secrets に登録）を使って、ビルド済みのファイルをアップロード
+      - name: Deploy to Static Web Apps
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: publish/web/wwwroot
+          skip_app_build: true
+          skip_api_build: true

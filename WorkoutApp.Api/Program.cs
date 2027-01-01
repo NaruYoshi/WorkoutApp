@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using WorkoutApp.Api.Data;
 using WorkoutApp.Api.Identity;
@@ -18,10 +19,22 @@ builder.Services.AddRouting(options => options.LowercaseUrls = true);
 // エラー応答を ASP.NET Core 標準の ProblemDetails 形式にする
 builder.Services.AddProblemDetails();
 
+// DBの接続文字列を取得
+// ※接続先は appsettings.json の ConnectionStrings:WorkoutDb（本番は appsettings.Production.json）
+// ※%HOME% などの環境変数を展開（Azure App Service では %HOME% が消えない保存場所 D:\home を指す）
+string connectionString = Environment.ExpandEnvironmentVariables(
+    builder.Configuration.GetConnectionString("WorkoutDb")
+    ?? throw new InvalidOperationException("ConnectionStrings:WorkoutDb を設定してください"));
+
+// DBファイルを置くフォルダがなければ作成（SQLite はファイルは作るが、フォルダは作らない）
+string? dbDirectory = Path.GetDirectoryName(Path.GetFullPath(new SqliteConnectionStringBuilder(connectionString).DataSource));
+if (!string.IsNullOrEmpty(dbDirectory))
+{
+    Directory.CreateDirectory(dbDirectory);
+}
+
 // DBアクセス (WorkoutDbContext) を登録
-// ※接続先は appsettings.json の ConnectionStrings:WorkoutDb から取得
-builder.Services.AddDbContext<WorkoutDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("WorkoutDb")));
+builder.Services.AddDbContext<WorkoutDbContext>(options => options.UseSqlite(connectionString));
 
 // ログイン機能（ASP.NET Core Identity）を登録
 // ※ユーザー情報は WorkoutDbContext と同じDB（AspNetUsers など）に保存
@@ -69,7 +82,7 @@ builder.Services.AddOpenApi();
 
 // Blazor画面からの呼び出しを許可するCORSポリシーを登録
 // ※ポートが違うと別オリジン扱いのため、許可するオリジンを明示
-// ※許可するオリジンは appsettings.json の Cors:AllowedOrigins から取得（公開時は設定だけ変更）
+// ※許可するオリジンは Cors:AllowedOrigins から取得（開発は appsettings.Development.json、本番は appsettings.Production.json）
 string[] allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
 {
@@ -109,6 +122,17 @@ app.MapGroup("/api/auth").MapIdentityApi<IdentityUser>();
 
 // 種目・記録・カレンダーのAPIはログイン必須（未ログインは 401）
 app.MapControllers().RequireAuthorization();
+
+#endregion
+
+#region 起動時の処理
+
+// 起動時にマイグレーションを適用（Azure など、dotnet ef を手で実行できない環境向け。本番の設定だけ有効）
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using IServiceScope scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<WorkoutDbContext>().Database.Migrate();
+}
 
 #endregion
 
